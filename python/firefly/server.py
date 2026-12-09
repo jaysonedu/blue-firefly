@@ -1,0 +1,198 @@
+"""FastAPI + WebSocket telemetry server for the Firefly Observatory."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from .dist_runner import DistRunConfig, run_distributed_ddp
+from .engine import (
+    get_capabilities,
+    parse_chrome_trace_json,
+    events_to_chrome_trace_json,
+    run_bandwidth_sweep,
+    run_collective,
+    run_cuda_benchmarks,
+    simulate_training,
+)
+from .schemas import (
+    BandwidthSweepRequest,
+    CollectiveRunRequest,
+    CudaBenchRequest,
+    DistRunRequest,
+    TraceExportRequest,
+    TrainingSimRequest,
+)
+
+
+class TraceUploadJsonRequest(BaseModel):
+    trace_json: str
+
+
+def create_app(web_dist_dir: Path | None = None) -> FastAPI:
+    app = FastAPI(
+        title="Firefly GPU AI Infrastructure Observatory",
+        version="0.1.0",
+        description="C++20/CUDA distributed collectives, memory roofline, and PyTorch DDP telemetry API.",
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "service": "firefly"}
+
+    @app.get("/api/capabilities")
+    def capabilities() -> dict[str, Any]:
+        return get_capabilities()
+
+    @app.post("/api/collectives/run")
+    def api_run_collective(req: CollectiveRunRequest) -> dict[str, Any]:
+        try:
+            return run_collective(req)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/collectives/sweep")
+    def api_sweep_bandwidth(req: BandwidthSweepRequest) -> dict[str, Any]:
+        try:
+            return run_bandwidth_sweep(req)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/simulation/step")
+    def api_simulate_training(req: TrainingSimRequest) -> dict[str, Any]:
+        try:
+            return simulate_training(req)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/dist/run")
+    async def api_dist_run(req: DistRunRequest) -> dict[str, Any]:
+        cfg = DistRunConfig(
+            world_size=req.world_size,
+            backend=req.backend,
+            model_dim=req.model_dim,
+            layers=req.layers,
+            num_heads=req.num_heads,
+            seq_len=req.seq_len,
+            batch_size=req.batch_size,
+            steps=req.steps,
+            lr=req.lr,
+        )
+        try:
+            return await asyncio.to_thread(run_distributed_ddp, cfg)
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Distributed DDP run failed: {exc}") from exc
+
+    @app.post("/api/cuda/benchmark")
+    def api_cuda_benchmark(req: CudaBenchRequest) -> dict[str, Any]:
+        return run_cuda_benchmarks(req)
+
+    @app.post("/api/traces/chrome")
+    def api_export_chrome_trace(req: TraceExportRequest) -> Response:
+        payload = events_to_chrome_trace_json(req.events)
+        return Response(
+            content=payload,
+            media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="firefly_trace.json"'},
+        )
+
+    @app.post("/api/traces/upload")
+    async def api_upload_trace(file: UploadFile = File(...)) -> dict[str, Any]:
+        raw = (await file.read()).decode("utf-8")
+        try:
+            return parse_chrome_trace_json(raw)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid Chrome trace JSON: {exc}") from exc
+
+    @app.post("/api/traces/parse")
+    def api_parse_trace(req: TraceUploadJsonRequest) -> dict[str, Any]:
+        try:
+            return parse_chrome_trace_json(req.trace_json)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid Chrome trace JSON: {exc}") from exc
+
+    @app.websocket("/ws/telemetry")
+    async def ws_telemetry(websocket: WebSocket) -> None:
+        await websocket.accept()
+        try:
+            await websocket.send_json({"type": "connected", "capabilities": get_capabilities()})
+            while True:
+                msg = await websocket.receive_json()
+                msg_type = msg.get("type")
+                if msg_type == "ping":
+                    await websocket.send_json({"type": "pong"})
+                elif msg_type == "stream_collective":
+                    req = CollectiveRunRequest(**(msg.get("payload") or {}))
+                    res = run_collective(req)
+                    rounds: dict[int, list[dict[str, Any]]] = {}
+                    for pkt in res["packets"]:
+                        rounds.setdefault(int(pkt["round"]), []).append(pkt)
+                    await websocket.send_json(
+                        {
+                            "type": "collective_start",
+                            "summary": {k: v for k, v in res.items() if k not in {"packets", "trace_events"}},
+                            "topology": res["topology"],
+                            "total_rounds": len(rounds),
+                        }
+                    )
+                    for round_idx in sorted(rounds):
+                        await websocket.send_json(
+                            {
+                                "type": "collective_round",
+                                "round": round_idx,
+                                "packets": rounds[round_idx],
+                            }
+                        )
+                        await asyncio.sleep(0.08)
+                    await websocket.send_json(
+                        {
+                            "type": "collective_complete",
+                            "result": res,
+                        }
+                    )
+                elif msg_type == "run_dist":
+                    req = DistRunRequest(**(msg.get("payload") or {}))
+                    await websocket.send_json({"type": "dist_started", "world_size": req.world_size})
+                    cfg = DistRunConfig(
+                        world_size=req.world_size,
+                        backend=req.backend,
+                        model_dim=req.model_dim,
+                        layers=req.layers,
+                        num_heads=req.num_heads,
+                        seq_len=req.seq_len,
+                        batch_size=req.batch_size,
+                        steps=req.steps,
+                        lr=req.lr,
+                    )
+                    res = await asyncio.to_thread(run_distributed_ddp, cfg)
+                    await websocket.send_json({"type": "dist_complete", "result": res})
+                else:
+                    await websocket.send_json({"type": "error", "detail": f"Unknown message type: {msg_type}"})
+        except WebSocketDisconnect:
+            return
+        except json.JSONDecodeError as exc:
+            await websocket.send_json({"type": "error", "detail": str(exc)})
+
+    dist_path = web_dist_dir or (Path(__file__).resolve().parents[2] / "web" / "dist")
+    if dist_path.exists() and dist_path.is_dir():
+        app.mount("/", StaticFiles(directory=str(dist_path), html=True), name="observatory-ui")
+
+    return app
+
+
+app = create_app()

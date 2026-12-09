@@ -1,0 +1,78 @@
+"""Firefly CLI entrypoint for launching the Observatory server or running benchmarks."""
+
+from __future__ import annotations
+
+import argparse
+import json
+
+import uvicorn
+
+from .dist_runner import DistRunConfig, run_distributed_ddp
+from .engine import run_collective, simulate_training
+from .schemas import CollectiveRunRequest, TrainingSimRequest
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="firefly", description="Firefly GPU AI Infrastructure CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    serve_p = sub.add_parser("serve", help="Start the Firefly FastAPI + WebSocket Observatory server")
+    serve_p.add_argument("--host", default="127.0.0.1")
+    serve_p.add_argument("--port", type=int, default=8080)
+
+    col_p = sub.add_parser("collective", help="Run a C++20 multithreaded AllReduce benchmark")
+    col_p.add_argument("--world-size", type=int, default=8)
+    col_p.add_argument("--elements", type=int, default=262144)
+    col_p.add_argument("--algo", default="RingAllReduce", choices=["RingAllReduce", "RecursiveHalvingDoubling"])
+    col_p.add_argument("--gpu", default="H100_SXM5_80GB")
+
+    sim_p = sub.add_parser("simulate", help="Simulate 3D parallelism memory, 1F1B pipeline, and Roofline")
+    sim_p.add_argument("--params-b", type=float, default=7.0)
+    sim_p.add_argument("--dp", type=int, default=4)
+    sim_p.add_argument("--tp", type=int, default=1)
+    sim_p.add_argument("--pp", type=int, default=2)
+    sim_p.add_argument("--strategy", default="ZeRO2", choices=["DDP", "ZeRO1", "ZeRO2", "ZeRO3_FSDP"])
+    sim_p.add_argument("--gpu", default="H100_SXM5_80GB")
+
+    ddp_p = sub.add_parser("ddp", help="Run a real multi-process PyTorch DDP micro-Transformer")
+    ddp_p.add_argument("--world-size", type=int, default=2)
+    ddp_p.add_argument("--backend", default="auto", choices=["auto", "gloo", "nccl"])
+    ddp_p.add_argument("--steps", type=int, default=5)
+    ddp_p.add_argument("--trace-out", default=None)
+
+    args = parser.parse_args()
+
+    if args.command == "serve":
+        uvicorn.run("firefly.server:app", host=args.host, port=args.port, reload=False)
+    elif args.command == "collective":
+        res = run_collective(
+            CollectiveRunRequest(
+                world_size=args.world_size,
+                num_elements=args.elements,
+                algorithm=args.algo,
+                gpu_sku=args.gpu,
+            )
+        )
+        print(json.dumps({k: v for k, v in res.items() if k not in {"packets", "trace_events"}}, indent=2))
+    elif args.command == "simulate":
+        res = simulate_training(
+            TrainingSimRequest(
+                model_params_billions=args.params_b,
+                dp_size=args.dp,
+                tp_size=args.tp,
+                pp_size=args.pp,
+                strategy=args.strategy,
+                gpu_sku=args.gpu,
+            )
+        )
+        print(json.dumps({k: v for k, v in res.items() if k != "trace_events"}, indent=2))
+    elif args.command == "ddp":
+        res = run_distributed_ddp(
+            DistRunConfig(world_size=args.world_size, backend=args.backend, steps=args.steps),
+            trace_out=args.trace_out,
+        )
+        print(json.dumps({k: v for k, v in res.items() if k != "trace_events"}, indent=2))
+
+
+if __name__ == "__main__":
+    main()
