@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(FIREFLY_ENABLE_CUDA "Enable native CUDA kernels and device probing" OFF)
-option(FIREFLY_BUILD_PYTHON "Build pybind11 _firefly_core Python extension" OFF)
+option(FIREFLY_BUILD_PYTHON "Build pybind11 _firefly_core Python extension" ON)
 option(FIREFLY_BUILD_TESTS "Build C++ unit tests" ON)
 
 set(FIREFLY_CORE_SOURCES

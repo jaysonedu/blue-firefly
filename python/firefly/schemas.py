@@ -1,0 +1,91 @@
+"""Pydantic v2 request and response schemas for the Firefly telemetry API."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+GpuSkuName = Literal[
+    "H100_SXM5_80GB",
+    "A100_SXM4_80GB",
+    "L40S_48GB",
+    "RTX_4090_24GB",
+    "SimulatedCPU",
+]
+
+InterconnectName = Literal[
+    "NVLink4",
+    "NVLink3",
+    "PCIeGen5",
+    "PCIeGen4",
+    "InfiniBandNDR",
+    "RoCEv2",
+    "SharedMemory",
+]
+
+CollectiveAlgoName = Literal["RingAllReduce", "RecursiveHalvingDoubling"]
+ShardingStrategyName = Literal["DDP", "ZeRO1", "ZeRO2", "ZeRO3_FSDP"]
+
+
+class CollectiveRunRequest(BaseModel):
+    world_size: int = Field(default=8, ge=1, le=64)
+    num_elements: int = Field(default=262144, ge=1, le=16_777_216)
+    algorithm: CollectiveAlgoName = "RingAllReduce"
+    gpu_sku: GpuSkuName = "H100_SXM5_80GB"
+    gpus_per_node: int = Field(default=8, ge=1, le=64)
+    intra_node_link: InterconnectName = "NVLink4"
+    inter_node_link: InterconnectName = "InfiniBandNDR"
+
+
+class BandwidthSweepRequest(BaseModel):
+    world_size: int = Field(default=8, ge=2, le=128)
+    gpus_per_node: int = Field(default=8, ge=1, le=64)
+    gpu_sku: GpuSkuName = "H100_SXM5_80GB"
+    intra_node_link: InterconnectName = "NVLink4"
+    inter_node_link: InterconnectName = "InfiniBandNDR"
+    message_sizes_bytes: list[int] | None = None
+
+
+class TrainingSimRequest(BaseModel):
+    model_params_billions: float = Field(default=7.0, gt=0.001, le=2000.0)
+    num_layers: int = Field(default=32, ge=1, le=256)
+    hidden_dim: int = Field(default=4096, ge=64, le=32768)
+    num_heads: int = Field(default=32, ge=1, le=256)
+    seq_len: int = Field(default=2048, ge=16, le=131072)
+    micro_batch_size: int = Field(default=2, ge=1, le=256)
+    num_micro_batches: int = Field(default=8, ge=1, le=256)
+    dp_size: int = Field(default=4, ge=1, le=256)
+    tp_size: int = Field(default=1, ge=1, le=64)
+    pp_size: int = Field(default=2, ge=1, le=64)
+    strategy: ShardingStrategyName = "ZeRO2"
+    collective_algo: CollectiveAlgoName = "RingAllReduce"
+    activation_checkpointing: bool = True
+    mixed_precision_bf16: bool = True
+    overlap_comm_backward: bool = True
+    gpu_sku: GpuSkuName = "H100_SXM5_80GB"
+    gpus_per_node: int = Field(default=8, ge=1, le=64)
+    intra_node_link: InterconnectName = "NVLink4"
+    inter_node_link: InterconnectName = "InfiniBandNDR"
+
+
+class DistRunRequest(BaseModel):
+    world_size: int = Field(default=2, ge=1, le=8)
+    backend: Literal["auto", "gloo", "nccl"] = "auto"
+    model_dim: int = Field(default=192, ge=32, le=2048)
+    layers: int = Field(default=3, ge=1, le=24)
+    num_heads: int = Field(default=4, ge=1, le=32)
+    seq_len: int = Field(default=48, ge=8, le=1024)
+    batch_size: int = Field(default=8, ge=1, le=128)
+    steps: int = Field(default=5, ge=1, le=50)
+    lr: float = Field(default=1e-3, gt=0.0, le=1.0)
+
+
+class CudaBenchRequest(BaseModel):
+    num_elements: int = Field(default=1_048_576, ge=1024, le=67_108_864)
+    num_virtual_ranks: int = Field(default=8, ge=2, le=64)
+    matrix_dim: int = Field(default=512, ge=32, le=4096)
+
+
+class TraceExportRequest(BaseModel):
+    events: list[dict]
