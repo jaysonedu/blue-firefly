@@ -1,0 +1,64 @@
+"""Tests for FastAPI REST & WebSocket telemetry server."""
+
+from __future__ import annotations
+
+import json
+
+from fastapi.testclient import TestClient
+
+from firefly.server import app
+
+client = TestClient(app)
+
+
+def test_health_endpoint() -> None:
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["service"] == "firefly"
+
+
+def test_collectives_and_sweep_endpoints() -> None:
+    r1 = client.post(
+        "/api/collectives/run",
+        json={"world_size": 4, "num_elements": 4096, "algorithm": "RingAllReduce"},
+    )
+    assert r1.status_code == 200
+    assert r1.json()["passed_verification"] is True
+
+    r2 = client.post("/api/collectives/sweep", json={"world_size": 8})
+    assert r2.status_code == 200
+    assert len(r2.json()["points"]) >= 8
+
+
+def test_training_simulate_and_trace_export() -> None:
+    sim_resp = client.post(
+        "/api/simulation/step",
+        json={"model_params_billions": 7.0, "dp_size": 4, "tp_size": 1, "pp_size": 2, "strategy": "ZeRO2"},
+    )
+    assert sim_resp.status_code == 200
+    events = sim_resp.json()["trace_events"]
+    assert len(events) > 0
+
+    export_resp = client.post("/api/traces/chrome", json={"events": events})
+    assert export_resp.status_code == 200
+    parsed = json.loads(export_resp.text)
+    assert len(parsed["traceEvents"]) == len(events)
+
+
+def test_websocket_telemetry() -> None:
+    with client.websocket_connect("/ws/telemetry") as ws:
+        assert ws.receive_json()["type"] == "connected"
+        ws.send_json(
+            {
+                "type": "stream_collective",
+                "payload": {"world_size": 4, "num_elements": 1024, "algorithm": "RingAllReduce"},
+            }
+        )
+        assert ws.receive_json()["type"] == "collective_start"
+        while True:
+            msg = ws.receive_json()
+            if msg["type"] == "collective_complete":
+                assert msg["result"]["passed_verification"] is True
+                break
