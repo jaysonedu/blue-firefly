@@ -1,0 +1,290 @@
+{
+  "generated_at": "2026-12-31T20:39:36.008212+00:00",
+  "quick": false,
+  "host": {
+    "hostname": "DESKTOP-QP1165A",
+    "system": "Windows",
+    "release": "11",
+    "processor": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+    "cpu_count": 12,
+    "python": "3.12.3",
+    "machine": "AMD64",
+    "cpu_name": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "ram_gb": 16,
+    "cuda": false
+  },
+  "collectives": [
+    {
+      "op": "AllReduce",
+      "algorithm": "RingAllReduce",
+      "world_size": 8,
+      "elements": 1048576,
+      "tensor_bytes": 4194304,
+      "repeats": 5,
+      "wall_time_us_median": 13784.1,
+      "wall_time_us_min": 13022.6,
+      "simulated_time_us": 31.711182222222217,
+      "algbw_gbps": 132.26577207395192,
+      "busbw_gbps": 231.46510112941587,
+      "passed_verification": true,
+      "max_abs_error": 1.9669532775878906e-06
+    },
+    {
+      "op": "AllReduce",
+      "algorithm": "RecursiveHalvingDoubling",
+      "world_size": 8,
+      "elements": 1048576,
+      "tensor_bytes": 4194304,
+      "repeats": 5,
+      "wall_time_us_median": 16461.5,
+      "wall_time_us_min": 13668.5,
+      "simulated_time_us": 22.911182222222223,
+      "algbw_gbps": 183.06798659790772,
+      "busbw_gbps": 320.3689765463385,
+      "passed_verification": true,
+      "max_abs_error": 8.344650268554688e-07
+    },
+    {
+      "op": "AllReduce",
+      "algorithm": "HierarchicalAllReduce",
+      "world_size": 8,
+      "elements": 1048576,
+      "tensor_bytes": 4194304,
+      "repeats": 5,
+      "wall_time_us_median": 24179.6,
+      "wall_time_us_min": 21799.0,
+      "simulated_time_us": 31.711182222222217,
+      "algbw_gbps": 132.26577207395192,
+      "busbw_gbps": 231.46510112941587,
+      "passed_verification": true,
+      "max_abs_error": 1.9669532775878906e-06
+    },
+    {
+      "op": "AllGather",
+      "algorithm": "RingAllReduce",
+      "world_size": 8,
+      "elements": 1048576,
+      "tensor_bytes": 4194304,
+      "repeats": 5,
+      "wall_time_us_median": 5549.1,
+      "wall_time_us_min": 5090.2,
+      "simulated_time_us": 15.85559111111111,
+      "algbw_gbps": 264.5315441479038,
+      "busbw_gbps": 231.4651011294158,
+      "passed_verification": true,
+      "max_abs_error": 0.0
+    },
+    {
+      "op": "ReduceScatter",
+      "algorithm": "RingAllReduce",
+      "world_size": 8,
+      "elements": 1048576,
+      "tensor_bytes": 4194304,
+      "repeats": 5,
+      "wall_time_us_median": 6025.6,
+      "wall_time_us_min": 5880.2,
+      "simulated_time_us": 15.85559111111111,
+      "algbw_gbps": 264.5315441479038,
+      "busbw_gbps": 231.4651011294158,
+      "passed_verification": true,
+      "max_abs_error": 1.9669532775878906e-06
+    },
+    {
+      "op": "AllToAll",
+      "algorithm": "RingAllReduce",
+      "world_size": 8,
+      "elements": 1048576,
+      "tensor_bytes": 4194304,
+      "repeats": 5,
+      "wall_time_us_median": 13514.9,
+      "wall_time_us_min": 9923.2,
+      "simulated_time_us": 15.85559111111111,
+      "algbw_gbps": 264.5315441479038,
+      "busbw_gbps": 231.4651011294158,
+      "passed_verification": true,
+      "max_abs_error": 0.0
+    }
+  ],
+  "kernels": {
+    "device": "cpu",
+    "device_name": "Host CPU (12 threads)",
+    "kernels": [
+      {
+        "id": "vector_add",
+        "gflops": 0.2650328581538773,
+        "bandwidth_gbps": 3.180394297846527,
+        "time_ms": 0.9891,
+        "verified": true
+      },
+      {
+        "id": "gemm_naive",
+        "gflops": 8.669300691270697,
+        "bandwidth_gbps": 0.13545782330110465,
+        "time_ms": 13.0629,
+        "verified": true
+      },
+      {
+        "id": "gemm_tiled",
+        "gflops": 38.11720228879165,
+        "bandwidth_gbps": 0.5955812857623696,
+        "time_ms": 2.971,
+        "verified": true
+      },
+      {
+        "id": "gemm_blocked",
+        "gflops": 42.513029506719725,
+        "bandwidth_gbps": 0.6642660860424957,
+        "time_ms": 2.6638,
+        "verified": true
+      },
+      {
+        "id": "rmsnorm",
+        "gflops": 0.8043694384780607,
+        "bandwidth_gbps": 1.610309911015649,
+        "time_ms": 1.3036,
+        "verified": true
+      },
+      {
+        "id": "softmax",
+        "gflops": 0.750483824792442,
+        "bandwidth_gbps": 1.2007741196679071,
+        "time_ms": 1.7465,
+        "verified": true
+      },
+      {
+        "id": "adamw",
+        "gflops": 2.619344524380496,
+        "bandwidth_gbps": 4.8894431121769255,
+        "time_ms": 1.5012,
+        "verified": true
+      },
+      {
+        "id": "attn_naive",
+        "gflops": 1.6488812607271026,
+        "bandwidth_gbps": 0.1533843033234514,
+        "time_ms": 1.2818,
+        "verified": true
+      },
+      {
+        "id": "attn_flash",
+        "gflops": 1.5038679379536075,
+        "bandwidth_gbps": 0.09326312793510744,
+        "time_ms": 1.4054,
+        "verified": true
+      }
+    ]
+  },
+  "distributed": [
+    {
+      "strategy": "ddp",
+      "backend": "gloo",
+      "world_size": 2,
+      "param_count": 531968,
+      "shard_param_count": 531968,
+      "steps": 8,
+      "avg_step_time_us": 65218.27497635968,
+      "avg_tokens_per_second": 8028.786815698679,
+      "total_comm_bytes": 17022976
+    },
+    {
+      "strategy": "fsdp",
+      "backend": "gloo",
+      "world_size": 2,
+      "param_count": 531968,
+      "shard_param_count": 265984,
+      "steps": 8,
+      "avg_step_time_us": 94351.0000652168,
+      "avg_tokens_per_second": 6144.962289190463,
+      "total_comm_bytes": 25534464
+    }
+  ],
+  "api": {
+    "transport": "in-process TestClient",
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/api/health",
+        "status": 200,
+        "repeats": 21,
+        "p50_ms": 5.870299879461527,
+        "p95_ms": 7.9604999627918005,
+        "min_ms": 4.983299877494574
+      },
+      {
+        "method": "GET",
+        "path": "/api/ready",
+        "status": 200,
+        "repeats": 21,
+        "p50_ms": 5.795600125566125,
+        "p95_ms": 7.804000051692128,
+        "min_ms": 4.713399801403284
+      },
+      {
+        "method": "POST",
+        "path": "/api/collectives/run",
+        "status": 200,
+        "repeats": 21,
+        "p50_ms": 9.602300124242902,
+        "p95_ms": 20.509399939328432,
+        "min_ms": 6.616399856284261
+      },
+      {
+        "method": "POST",
+        "path": "/api/inference/estimate",
+        "status": 200,
+        "repeats": 21,
+        "p50_ms": 8.863900089636445,
+        "p95_ms": 15.662700170651078,
+        "min_ms": 5.0749999936670065
+      }
+    ]
+  },
+  "live_http": {
+    "base_url": "http://127.0.0.1:8080",
+    "transport": "uvicorn HTTP",
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/api/health",
+        "status": 200,
+        "repeats": 31,
+        "p50_ms": 6.5988,
+        "p95_ms": 8.8498,
+        "min_ms": 1.7494
+      },
+      {
+        "method": "GET",
+        "path": "/api/ready",
+        "status": 200,
+        "repeats": 31,
+        "p50_ms": 5.5479,
+        "p95_ms": 9.2757,
+        "min_ms": 1.4136
+      },
+      {
+        "method": "POST",
+        "path": "/api/collectives/run",
+        "status": 200,
+        "repeats": 31,
+        "p50_ms": 7.7306,
+        "p95_ms": 16.3532,
+        "min_ms": 4.3682
+      },
+      {
+        "method": "POST",
+        "path": "/api/inference/estimate",
+        "status": 200,
+        "repeats": 31,
+        "p50_ms": 4.6387,
+        "p95_ms": 6.3236,
+        "min_ms": 3.3161
+      }
+    ]
+  },
+  "suites": {
+    "pytest_passed": 67,
+    "pytest_seconds": 45.05,
+    "ctest_passed": 7,
+    "ctest_seconds": 1.4
+  }
+}
