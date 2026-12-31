@@ -104,6 +104,7 @@ jobs:
             sleep 3
           done
           curl -fsS http://127.0.0.1:8080/api/health | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:8080/api/ready | grep -q '"status":"ready"'
           curl -fsS http://127.0.0.1:8080/metrics | grep -q 'firefly_up 1'
           curl -fsS http://127.0.0.1:8080/ | grep -qi '<!doctype html>'
       - name: Container logs
