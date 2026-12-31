@@ -33,6 +33,16 @@ def test_request_id_is_echoed() -> None:
     assert resp.headers["X-Request-ID"] == "resume-bench-1"
 
 
+def test_security_headers() -> None:
+    resp = client.get("/api/health")
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"
+    assert resp.headers["X-Frame-Options"] == "DENY"
+    assert resp.headers["Referrer-Policy"] == "no-referrer"
+    assert "camera=()" in resp.headers["Permissions-Policy"]
+    assert "frame-ancestors 'none'" in resp.headers["Content-Security-Policy"]
+    assert "script-src 'self'" in resp.headers["Content-Security-Policy"]
+
+
 def test_json_log_formatter() -> None:
     import logging
 
