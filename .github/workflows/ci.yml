@@ -85,3 +85,27 @@ jobs:
         with:
           name: observatory-dist
           path: web/dist
+
+  docker:
+    name: Container image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t firefly:ci .
+      - name: Serve observatory
+        run: docker run -d --name firefly -p 8080:8080 firefly:ci
+      - name: Smoke test API and UI
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8080/api/health; then
+              break
+            fi
+            sleep 3
+          done
+          curl -fsS http://127.0.0.1:8080/api/health | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:8080/metrics | grep -q 'firefly_up 1'
+          curl -fsS http://127.0.0.1:8080/ | grep -qi '<!doctype html>'
+      - name: Container logs
+        if: failure()
+        run: docker logs firefly
