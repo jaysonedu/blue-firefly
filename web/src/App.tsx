@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { getJson, postJson } from "./api";
 import { CheckpointPanel } from "./components/CheckpointPanel";
+import { ContextParallelPanel } from "./components/ContextParallelPanel";
 import { DistRunnerPanel, type DistOptions } from "./components/DistRunnerPanel";
 import { InferencePanel } from "./components/InferencePanel";
 import { KernelLabPanel } from "./components/KernelLabPanel";
@@ -36,7 +37,7 @@ import type {
   TrainingSimResult,
 } from "./types";
 
-type TabId = "collectives" | "parallelism" | "planner" | "moe" | "inference" | "checkpoint" | "kernels" | "pytorch_ddp";
+type TabId = "collectives" | "parallelism" | "planner" | "moe" | "context" | "inference" | "checkpoint" | "kernels" | "pytorch_ddp";
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>("collectives");
@@ -514,6 +515,9 @@ export const App: React.FC = () => {
             <button className={`tab-btn ${activeTab === "moe" ? "active" : ""}`} onClick={() => setActiveTab("moe")}>
               <Network size={15} /> MoE
             </button>
+            <button className={`tab-btn ${activeTab === "context" ? "active" : ""}`} onClick={() => setActiveTab("context")}>
+              Context
+            </button>
             <button className={`tab-btn ${activeTab === "inference" ? "active" : ""}`} onClick={() => setActiveTab("inference")}>
               <Gauge size={15} /> Inference
             </button>
@@ -640,6 +644,7 @@ export const App: React.FC = () => {
 
         {activeTab === "planner" && <PlannerPanel cluster={cluster} onApply={inspectPlan} />}
         {activeTab === "moe" && <MoePanel cluster={cluster} />}
+        {activeTab === "context" && <ContextParallelPanel cluster={cluster} />}
         {activeTab === "inference" && <InferencePanel cluster={cluster} />}
         {activeTab === "checkpoint" && <CheckpointPanel />}
         {activeTab === "kernels" && <KernelLabPanel />}

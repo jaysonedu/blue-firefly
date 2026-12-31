@@ -273,6 +273,31 @@ export interface CheckpointResult {
   sharded: boolean;
 }
 
+export interface ContextParallelResult {
+  gpu_name: string;
+  algorithm: string;
+  context_parallel: number;
+  seq_len: number;
+  local_seq: number;
+  ring_hops: number;
+  comm_bytes: number;
+  link_bandwidth_gbps: number;
+  link_latency_us: number;
+  attn_tflops: number;
+  global_attn_tflops: number;
+  step_compute_us: number;
+  step_comm_us: number;
+  overlapped_step_us: number;
+  serialized_step_us: number;
+  activation_gb: number;
+  baseline_activation_gb: number;
+  activation_savings: number;
+  fits_in_vram: boolean;
+  vram_gb: number;
+  bottleneck: string;
+  overlap_efficiency: number;
+}
+
 export interface MoeResult {
   gpu_name: string;
   experts_per_rank: number;
