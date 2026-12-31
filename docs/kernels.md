@@ -1,6 +1,6 @@
 # Kernel Lab
 
-`firefly kernels` (or `POST /api/kernels/run`) benchmarks seven FP32 kernels that cover the main costs of a Transformer training step. Every result is checked against an FP64 reference on a sample of rows.
+`firefly kernels` (or `POST /api/kernels/run`) benchmarks nine FP32 kernels that cover the main costs of a Transformer training step. Every result is checked against an FP64 reference on a sample of rows.
 
 | Kernel | Implementation | Bound |
 | :--- | :--- | :--- |
@@ -11,6 +11,8 @@
 | Fused RMSNorm | Warp-shuffle sum of squares, one block per row | Memory |
 | Fused softmax | Online max/sum reduction ([Milakov & Gimelshein](https://arxiv.org/abs/1805.02867)) | Memory |
 | Fused AdamW | One pass over parameters, gradients, and both moments | Memory |
+| Attention (naive) | Causal `softmax(QK^T / sqrt(d)) V` with a materialized score row | Memory |
+| Attention (tiled online) | Flash-style online softmax over 32-token tiles, no full score matrix | Mixed |
 
 ## Methodology
 
