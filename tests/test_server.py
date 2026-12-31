@@ -20,6 +20,17 @@ def test_lifespan_logs_startup_and_shutdown(capsys) -> None:
     assert "firefly shutdown" in text
 
 
+def test_favicon_assets_exist() -> None:
+    from pathlib import Path
+
+    public = Path(__file__).resolve().parents[1] / "web" / "public"
+    assert (public / "favicon.svg").is_file()
+    assert (public / "favicon.ico").stat().st_size > 0
+    html = (public.parent / "index.html").read_text(encoding="utf-8")
+    assert 'href="/favicon.svg"' in html
+    assert 'href="/favicon.ico"' in html
+
+
 def test_health_endpoint() -> None:
     resp = client.get("/api/health")
     assert resp.status_code == 200
