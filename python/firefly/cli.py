@@ -8,8 +8,8 @@ import json
 import uvicorn
 
 from .dist_runner import DistRunConfig, run_distributed_ddp
-from .engine import run_collective, simulate_training
-from .schemas import CollectiveRunRequest, TrainingSimRequest
+from .engine import run_collective, run_kernels, simulate_training
+from .schemas import CollectiveRunRequest, KernelSuiteRequest, TrainingSimRequest
 
 
 def main() -> None:
@@ -45,6 +45,10 @@ def main() -> None:
     ddp_p.add_argument("--steps", type=int, default=5)
     ddp_p.add_argument("--trace-out", default=None)
 
+    ker_p = sub.add_parser("kernels", help="Benchmark GEMM and fused Transformer kernels")
+    ker_p.add_argument("--gemm-dim", type=int, default=1024)
+    ker_p.add_argument("--cpu", action="store_true", help="force the host implementation")
+
     args = parser.parse_args()
 
     if args.command == "serve":
@@ -72,6 +76,9 @@ def main() -> None:
             )
         )
         print(json.dumps({k: v for k, v in res.items() if k != "trace_events"}, indent=2))
+    elif args.command == "kernels":
+        res = run_kernels(KernelSuiteRequest(gemm_dim=args.gemm_dim, prefer_cuda=not args.cpu))
+        print(json.dumps(res, indent=2))
     elif args.command == "ddp":
         res = run_distributed_ddp(
             DistRunConfig(world_size=args.world_size, backend=args.backend, steps=args.steps),

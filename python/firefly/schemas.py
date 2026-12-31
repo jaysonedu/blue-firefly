@@ -104,3 +104,11 @@ class CudaBenchRequest(BaseModel):
 
 class TraceExportRequest(BaseModel):
     events: list[dict]
+
+
+class KernelSuiteRequest(BaseModel):
+    gemm_dim: int = Field(default=1024, ge=16, le=4096)
+    rows: int = Field(default=4096, ge=1, le=16384)
+    cols: int = Field(default=4096, ge=16, le=8192)
+    iterations: int = Field(default=10, ge=1, le=100)
+    prefer_cuda: bool = True

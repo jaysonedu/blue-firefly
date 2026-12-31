@@ -20,6 +20,7 @@ from .engine import (
     run_bandwidth_sweep,
     run_collective,
     run_cuda_benchmarks,
+    run_kernels,
     simulate_training,
 )
 from .presets import CLUSTER_PRESETS
@@ -29,6 +30,7 @@ from .schemas import (
     CollectiveRunRequest,
     CudaBenchRequest,
     DistRunRequest,
+    KernelSuiteRequest,
     TraceExportRequest,
     TrainingSimRequest,
 )
@@ -107,6 +109,13 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     @app.post("/api/cuda/benchmark")
     def api_cuda_benchmark(req: CudaBenchRequest) -> dict[str, Any]:
         return run_cuda_benchmarks(req)
+
+    @app.post("/api/kernels/run")
+    def api_kernel_suite(req: KernelSuiteRequest) -> dict[str, Any]:
+        try:
+            return run_kernels(req)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     @app.post("/api/traces/chrome")
     def api_export_chrome_trace(req: TraceExportRequest) -> Response:
