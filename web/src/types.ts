@@ -256,6 +256,23 @@ export interface InferenceResult {
   sweep: InferencePoint[];
 }
 
+export interface CheckpointResult {
+  weight_gb: number;
+  optimizer_gb: number;
+  checkpoint_gb: number;
+  bytes_per_rank_gb: number;
+  save_s: number;
+  load_s: number;
+  exposed_save_s: number;
+  overhead_fraction: number;
+  uninterrupted_overhead_fraction: number;
+  async_write: boolean;
+  async_hidden: boolean;
+  storage_gbps: number;
+  world_size: number;
+  sharded: boolean;
+}
+
 export interface MoeResult {
   gpu_name: string;
   experts_per_rank: number;

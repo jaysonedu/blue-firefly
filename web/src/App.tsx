@@ -13,6 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 import { getJson, postJson } from "./api";
+import { CheckpointPanel } from "./components/CheckpointPanel";
 import { DistRunnerPanel, type DistOptions } from "./components/DistRunnerPanel";
 import { InferencePanel } from "./components/InferencePanel";
 import { KernelLabPanel } from "./components/KernelLabPanel";
@@ -35,7 +36,7 @@ import type {
   TrainingSimResult,
 } from "./types";
 
-type TabId = "collectives" | "parallelism" | "planner" | "moe" | "inference" | "kernels" | "pytorch_ddp";
+type TabId = "collectives" | "parallelism" | "planner" | "moe" | "inference" | "checkpoint" | "kernels" | "pytorch_ddp";
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>("collectives");
@@ -516,6 +517,9 @@ export const App: React.FC = () => {
             <button className={`tab-btn ${activeTab === "inference" ? "active" : ""}`} onClick={() => setActiveTab("inference")}>
               <Gauge size={15} /> Inference
             </button>
+            <button className={`tab-btn ${activeTab === "checkpoint" ? "active" : ""}`} onClick={() => setActiveTab("checkpoint")}>
+              Checkpoint
+            </button>
             <button className={`tab-btn ${activeTab === "kernels" ? "active" : ""}`} onClick={() => setActiveTab("kernels")}>
               <FlaskConical size={15} /> Kernel Lab
             </button>
@@ -637,6 +641,7 @@ export const App: React.FC = () => {
         {activeTab === "planner" && <PlannerPanel cluster={cluster} onApply={inspectPlan} />}
         {activeTab === "moe" && <MoePanel cluster={cluster} />}
         {activeTab === "inference" && <InferencePanel cluster={cluster} />}
+        {activeTab === "checkpoint" && <CheckpointPanel />}
         {activeTab === "kernels" && <KernelLabPanel />}
 
         {activeTab === "pytorch_ddp" && (
