@@ -15,7 +15,7 @@ def test_kernel_suite_endpoint() -> None:
     body = resp.json()
     assert body["device"] == "cpu"
     ids = {r["id"] for r in body["results"]}
-    assert {"gemm_naive", "gemm_blocked", "rmsnorm", "softmax", "adamw"} <= ids
+    assert {"gemm_naive", "gemm_blocked", "rmsnorm", "softmax", "adamw", "attn_naive", "attn_flash"} <= ids
     assert all(r["verified"] for r in body["results"])
 
 

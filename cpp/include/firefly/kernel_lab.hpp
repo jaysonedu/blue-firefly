@@ -12,7 +12,9 @@ enum class KernelKind {
     GemmRegisterBlocked,
     RmsNorm,
     Softmax,
-    AdamW
+    AdamW,
+    AttentionNaive,
+    AttentionFlash
 };
 
 struct KernelSpec {
@@ -64,6 +66,7 @@ KernelSuiteResult run_kernel_suite(const KernelSuiteConfig& cfg);
 //   RmsNorm:   out = a / rms(row) * b[cols]
 //   Softmax:   out = softmax(row of a)
 //   AdamW:     out = updated params a, grads b, moments initialized to 0
+//   Attention: causal softmax(Q K^T / sqrt(d)) V; a=Q, b=K, c=V, rows=seq, cols=head_dim
 struct KernelJob {
     KernelKind kind;
     int rows = 0;
@@ -71,6 +74,7 @@ struct KernelJob {
     int iterations = 1;
     const std::vector<float>* a = nullptr;
     const std::vector<float>* b = nullptr;
+    const std::vector<float>* c = nullptr;
     std::vector<float> out;
 };
 

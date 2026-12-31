@@ -17,6 +17,10 @@ bool is_gemm(KernelKind k) {
     return k == KernelKind::GemmNaive || k == KernelKind::GemmTiled || k == KernelKind::GemmRegisterBlocked;
 }
 
+bool is_attention(KernelKind k) {
+    return k == KernelKind::AttentionNaive || k == KernelKind::AttentionFlash;
+}
+
 std::vector<float> make_input(std::size_t n, std::uint32_t seed, float lo = -1.0f, float hi = 1.0f) {
     std::vector<float> v(n);
     std::uint32_t s = seed;
@@ -81,6 +85,68 @@ void host_gemm(KernelJob& j) {
     });
 }
 
+void host_attention(KernelJob& j) {
+    const int seq = j.rows;
+    const int dim = j.cols;
+    const float* q = j.a->data();
+    const float* k = j.b->data();
+    const float* v = j.c->data();
+    float* o = j.out.data();
+    const float scale = 1.0f / std::sqrt(static_cast<float>(dim));
+    parallel_for(seq, [&](int r0, int r1) {
+        std::vector<float> scores(static_cast<std::size_t>(seq), 0.0f);
+        std::vector<float> acc(static_cast<std::size_t>(dim), 0.0f);
+        for (int i = r0; i < r1; ++i) {
+            if (j.kind == KernelKind::AttentionNaive) {
+                float mx = -INFINITY;
+                for (int t = 0; t <= i; ++t) {
+                    float dot = 0.0f;
+                    for (int d = 0; d < dim; ++d) dot += q[i * dim + d] * k[t * dim + d];
+                    scores[static_cast<std::size_t>(t)] = dot * scale;
+                    mx = std::max(mx, scores[static_cast<std::size_t>(t)]);
+                }
+                float sum = 0.0f;
+                for (int t = 0; t <= i; ++t) {
+                    scores[static_cast<std::size_t>(t)] = std::exp(scores[static_cast<std::size_t>(t)] - mx);
+                    sum += scores[static_cast<std::size_t>(t)];
+                }
+                for (int d = 0; d < dim; ++d) {
+                    float y = 0.0f;
+                    for (int t = 0; t <= i; ++t) y += scores[static_cast<std::size_t>(t)] * v[t * dim + d];
+                    o[i * dim + d] = y / sum;
+                }
+                continue;
+            }
+            std::fill(acc.begin(), acc.end(), 0.0f);
+            float m_run = -INFINITY;
+            float l_run = 0.0f;
+            constexpr int tile = 32;
+            for (int t0 = 0; t0 <= i; t0 += tile) {
+                const int t1 = std::min(i + 1, t0 + tile);
+                float tile_max = -INFINITY;
+                for (int t = t0; t < t1; ++t) {
+                    float dot = 0.0f;
+                    for (int d = 0; d < dim; ++d) dot += q[i * dim + d] * k[t * dim + d];
+                    scores[static_cast<std::size_t>(t)] = dot * scale;
+                    tile_max = std::max(tile_max, scores[static_cast<std::size_t>(t)]);
+                }
+                const float m_new = std::max(m_run, tile_max);
+                const float alpha = std::exp(m_run - m_new);
+                float tile_sum = 0.0f;
+                for (int d = 0; d < dim; ++d) acc[static_cast<std::size_t>(d)] *= alpha;
+                for (int t = t0; t < t1; ++t) {
+                    const float p = std::exp(scores[static_cast<std::size_t>(t)] - m_new);
+                    tile_sum += p;
+                    for (int d = 0; d < dim; ++d) acc[static_cast<std::size_t>(d)] += p * v[t * dim + d];
+                }
+                l_run = l_run * alpha + tile_sum;
+                m_run = m_new;
+            }
+            for (int d = 0; d < dim; ++d) o[i * dim + d] = acc[static_cast<std::size_t>(d)] / l_run;
+        }
+    });
+}
+
 void host_run(KernelJob& j, float* m, float* v) {
     const float* a = j.a->data();
     const float* b = j.b->data();
@@ -129,6 +195,10 @@ void host_run(KernelJob& j, float* m, float* v) {
             }
         });
         break;
+    case KernelKind::AttentionNaive:
+    case KernelKind::AttentionFlash:
+        host_attention(j);
+        break;
     default:
         host_gemm(j);
     }
@@ -164,7 +234,7 @@ double max_error(const KernelJob& j) {
         const double e = std::abs(static_cast<double>(j.out[idx]) - ref);
         err = std::isnan(e) ? INFINITY : std::max(err, e);
     };
-    const int samples = std::min(j.rows, is_gemm(j.kind) ? 8 : 32);
+    const int samples = std::min(j.rows, (is_gemm(j.kind) || is_attention(j.kind)) ? 8 : 32);
     for (int s = 0; s < samples; ++s) {
         const int r = samples == 1 ? 0 : static_cast<int>(static_cast<long long>(s) * (j.rows - 1) / (samples - 1));
         const std::size_t base = static_cast<std::size_t>(r) * n;
@@ -187,6 +257,30 @@ double max_error(const KernelJob& j) {
             double sum = 0.0;
             for (int c = 0; c < n; ++c) sum += std::exp(a[base + c] - mx);
             for (int c = 0; c < n; ++c) check(base + c, std::exp(a[base + c] - mx) / sum);
+            break;
+        }
+        case KernelKind::AttentionNaive:
+        case KernelKind::AttentionFlash: {
+            const auto& v = *j.c;
+            const double scale = 1.0 / std::sqrt(static_cast<double>(n));
+            std::vector<double> scores(static_cast<std::size_t>(r + 1));
+            double mx = -INFINITY;
+            for (int t = 0; t <= r; ++t) {
+                double dot = 0.0;
+                for (int d = 0; d < n; ++d) dot += double(a[base + d]) * b[static_cast<std::size_t>(t) * n + d];
+                scores[static_cast<std::size_t>(t)] = dot * scale;
+                mx = std::max(mx, scores[static_cast<std::size_t>(t)]);
+            }
+            double sum = 0.0;
+            for (int t = 0; t <= r; ++t) {
+                scores[static_cast<std::size_t>(t)] = std::exp(scores[static_cast<std::size_t>(t)] - mx);
+                sum += scores[static_cast<std::size_t>(t)];
+            }
+            for (int d = 0; d < n; ++d) {
+                double y = 0.0;
+                for (int t = 0; t <= r; ++t) y += scores[static_cast<std::size_t>(t)] * v[static_cast<std::size_t>(t) * n + d];
+                check(base + d, y / sum);
+            }
             break;
         }
         default:
@@ -214,6 +308,16 @@ Cost cost_of(const KernelJob& j) {
     case KernelKind::RmsNorm: return {4 * e, (2 * e + j.cols) * f};
     case KernelKind::Softmax: return {5 * e, 2 * e * f};
     case KernelKind::AdamW: return {15 * e, 7 * e * f}; // read p,g,m,v; write p,m,v
+    case KernelKind::AttentionNaive: {
+        const double seq = j.rows;
+        const double dim = j.cols;
+        return {2.0 * seq * (seq + 1.0) * dim, (4.0 * seq * dim + seq * seq) * f};
+    }
+    case KernelKind::AttentionFlash: {
+        const double seq = j.rows;
+        const double dim = j.cols;
+        return {2.0 * seq * (seq + 1.0) * dim, 4.0 * seq * dim * f};
+    }
     default: return {2 * e * j.cols, 3 * e * f};
     }
 }
@@ -229,6 +333,8 @@ const std::vector<KernelSpec>& kernel_catalog() {
         {KernelKind::RmsNorm, "rmsnorm", "Fused RMSNorm", "Warp-shuffle block reduction"},
         {KernelKind::Softmax, "softmax", "Fused Softmax", "Online max/sum with warp shuffles"},
         {KernelKind::AdamW, "adamw", "Fused AdamW", "Single pass over params, grads, and moments"},
+        {KernelKind::AttentionNaive, "attn_naive", "Attention (naive)", "Materializes the causal score matrix"},
+        {KernelKind::AttentionFlash, "attn_flash", "Attention (tiled online)", "Online softmax over 32-token tiles"},
     };
     return catalog;
 }
@@ -254,16 +360,23 @@ KernelSuiteResult run_kernel_suite(const KernelSuiteConfig& cfg) {
     const auto xa = make_input(static_cast<std::size_t>(rows) * cols, 21, -4.0f, 4.0f);
     const auto xb = make_input(xa.size(), 22);
     const auto gamma = make_input(static_cast<std::size_t>(cols), 23, 0.5f, 1.5f);
+    const int seq = on_gpu ? std::min(cfg.rows, 512) : std::min(cfg.rows, 128);
+    const int head_dim = std::min(cfg.cols, 64);
+    const auto qa = make_input(static_cast<std::size_t>(seq) * head_dim, 31, -1.0f, 1.0f);
+    const auto ka = make_input(qa.size(), 32, -1.0f, 1.0f);
+    const auto va = make_input(qa.size(), 33, -1.0f, 1.0f);
 
     for (const auto& spec : kernel_catalog()) {
         KernelJob job;
         job.kind = spec.kind;
         job.iterations = iters;
         const bool gemm = is_gemm(spec.kind);
-        job.rows = gemm ? n : rows;
-        job.cols = gemm ? n : cols;
-        job.a = gemm ? &ga : &xa;
-        job.b = gemm ? &gb : (spec.kind == KernelKind::RmsNorm ? &gamma : &xb);
+        const bool attn = is_attention(spec.kind);
+        job.rows = attn ? seq : (gemm ? n : rows);
+        job.cols = attn ? head_dim : (gemm ? n : cols);
+        job.a = attn ? &qa : (gemm ? &ga : &xa);
+        job.b = attn ? &ka : (gemm ? &gb : (spec.kind == KernelKind::RmsNorm ? &gamma : &xb));
+        job.c = attn ? &va : nullptr;
         job.out.assign(job.a->size(), 0.0f);
 
         KernelResult r;
@@ -274,7 +387,7 @@ KernelSuiteResult run_kernel_suite(const KernelSuiteConfig& cfg) {
             r.technique = spec.kind == KernelKind::GemmNaive ? "Naive i-j-k triple loop"
                 : spec.kind == KernelKind::GemmTiled ? "64x64 cache blocking" : "128x128 cache blocking";
         } else if (!on_gpu) {
-            r.technique = "Multithreaded host loop";
+            r.technique = attn ? "Host causal attention" : "Multithreaded host loop";
         }
         r.device = suite.device;
         r.shape = std::to_string(job.rows) + "x" + std::to_string(job.cols);
@@ -284,7 +397,7 @@ KernelSuiteResult run_kernel_suite(const KernelSuiteConfig& cfg) {
         r.bandwidth_gbps = c.bytes / (r.time_ms * 1e6);
         r.arithmetic_intensity = c.flops / c.bytes;
         r.max_abs_error = max_error(job);
-        r.verified = r.max_abs_error < (gemm ? 1e-2 : 1e-3);
+        r.verified = r.max_abs_error < ((gemm || attn) ? 1e-2 : 1e-3);
         suite.results.push_back(std::move(r));
     }
     return suite;
