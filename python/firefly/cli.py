@@ -15,6 +15,7 @@ from .inference import estimate_inference
 from .sequence_parallel import estimate_sequence_parallel
 from .lora import estimate_lora
 from .moe import estimate_expert_parallel
+from .benchmarks import run_benchmarks
 from .offload import estimate_offload
 from .planner import MODEL_PRESETS, plan_parallelism
 from .schemas import (
@@ -50,6 +51,10 @@ def main() -> None:
     serve_p.add_argument("--host", default="127.0.0.1")
     serve_p.add_argument("--port", type=int, default=8080)
 
+    bench_p = sub.add_parser("bench", help="Run measured collective, kernel, DDP/FSDP, and API benchmarks")
+    bench_p.add_argument("--quick", action="store_true", help="smaller sizes for CI smoke runs")
+    bench_p.add_argument("--out", default=None, help="write JSON results to this path")
+
     col_p = sub.add_parser("collective", help="Run a C++20 multithreaded AllReduce benchmark")
     col_p.add_argument("--world-size", type=int, default=8)
     col_p.add_argument("--elements", type=int, default=262144)
@@ -81,7 +86,6 @@ def main() -> None:
     ddp_p.add_argument("--backend", default="auto", choices=["auto", "gloo", "nccl"])
     ddp_p.add_argument("--steps", type=int, default=5)
     ddp_p.add_argument("--trace-out", default=None)
-    ddp_p.add_argument("--strategy", default="ddp", choices=["ddp", "fsdp"])
     add_training_args(ddp_p)
 
     ker_p = sub.add_parser("kernels", help="Benchmark GEMM and fused Transformer kernels")
@@ -152,6 +156,15 @@ def main() -> None:
 
     if args.command == "serve":
         uvicorn.run("firefly.server:app", host=args.host, port=args.port, reload=False)
+    elif args.command == "bench":
+        res = run_benchmarks(quick=args.quick)
+        payload = json.dumps(res, indent=2)
+        if args.out:
+            from pathlib import Path
+
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.out).write_text(payload, encoding="utf-8")
+        print(payload)
     elif args.command == "collective":
         res = run_collective(
             CollectiveRunRequest(
