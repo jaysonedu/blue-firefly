@@ -30,6 +30,23 @@ def test_recommendation_respects_slo() -> None:
     assert rec is not None and rec["meets_slo"]
 
 
+def test_paged_kv_raises_capacity_when_sequences_are_short() -> None:
+    contiguous = estimate_inference(InferenceRequest(kv_allocator="contiguous", max_seq_len=8192))
+    paged = estimate_inference(InferenceRequest(kv_allocator="paged", max_seq_len=8192))
+    assert paged["reserved_tokens"] < contiguous["reserved_tokens"]
+    assert paged["max_batch_size"] > contiguous["max_batch_size"]
+
+
+def test_continuous_batching_and_speculation_raise_throughput() -> None:
+    base = estimate_inference(InferenceRequest())
+    runtime = estimate_inference(
+        InferenceRequest(continuous_batching=True, speculative_tokens=4, draft_acceptance=0.7)
+    )
+    assert runtime["current"]["tokens_per_second"] > base["current"]["tokens_per_second"]
+    assert runtime["current"]["tpot_ms"] < base["current"]["tpot_ms"]
+    assert runtime["speculative_speedup"] > 1.0
+
+
 def test_model_too_large_for_one_gpu() -> None:
     res = estimate_inference(InferenceRequest(tp_size=1))
     assert res["max_batch_size"] == 0
