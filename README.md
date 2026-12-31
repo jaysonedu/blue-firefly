@@ -12,6 +12,7 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 - Search DP × TP × PP layouts and sharding strategies for the fastest training configuration that fits in memory.
 - Estimate LLM serving latency, throughput, and cost with paged KV cache, continuous batching, speculative decoding, prefix cache, and prefill/decode disaggregation.
 - Estimate AdamW checkpoint size, sharded save time, and async-write stall.
+- Estimate LoRA and QLoRA training memory against a full fine-tune.
 - Estimate sharded training memory, communication time, pipeline bubbles, and roofline performance.
 - Run a real multi-process PyTorch DDP micro-Transformer with Gloo or NCCL and export Chrome trace JSON.
 - Explore simulation results and traces in the web observatory.
@@ -36,7 +37,7 @@ npm ci
 npm run dev
 ```
 
-The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly context-parallel`, `firefly infer`, `firefly checkpoint`, and `firefly ddp`. Use `firefly --help` for options.
+The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly context-parallel`, `firefly infer`, `firefly lora`, `firefly checkpoint`, and `firefly ddp`. Use `firefly --help` for options.
 
 A CPU container image is available with `docker compose up --build`. See [docs/containers.md](docs/containers.md).
 
@@ -62,6 +63,7 @@ See [docs/architecture.md](docs/architecture.md) for the system design and [CONT
 - [Context parallelism](docs/context_parallel.md)
 - [Serving runtime](docs/serving.md)
 - [Kernel lab](docs/kernels.md)
+- [LoRA and QLoRA](docs/lora.md)
 - [Checkpoint I/O](docs/checkpoint.md)
 - [Containers](docs/containers.md)
 - [Cloud GPU notes](docs/cloud_gpu_guide.md)
