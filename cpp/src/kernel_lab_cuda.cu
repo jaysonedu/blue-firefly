@@ -229,6 +229,87 @@ __global__ void softmax_kernel(const float* __restrict__ x, float* __restrict__ 
     for (int c = threadIdx.x; c < cols; c += kThreads) yr[c] = __expf(xr[c] - v.m) / v.s;
 }
 
+__global__ void attention_naive_kernel(const float* __restrict__ q, const float* __restrict__ k,
+                                      const float* __restrict__ v, float* __restrict__ out,
+                                      int seq, int dim) {
+    const int i = blockIdx.x;
+    if (i >= seq) return;
+    const float scale = rsqrtf(static_cast<float>(dim));
+    extern __shared__ float scores[];
+    float mx = -INFINITY;
+    for (int t = threadIdx.x; t <= i; t += blockDim.x) {
+        float dot = 0.0f;
+        for (int d = 0; d < dim; ++d) dot += q[i * dim + d] * k[t * dim + d];
+        scores[t] = dot * scale;
+    }
+    __syncthreads();
+    if (threadIdx.x == 0) {
+        for (int t = 0; t <= i; ++t) mx = fmaxf(mx, scores[t]);
+        float sum = 0.0f;
+        for (int t = 0; t <= i; ++t) {
+            scores[t] = expf(scores[t] - mx);
+            sum += scores[t];
+        }
+        scores[seq] = sum;
+    }
+    __syncthreads();
+    const float inv = 1.0f / scores[seq];
+    for (int d = threadIdx.x; d < dim; d += blockDim.x) {
+        float y = 0.0f;
+        for (int t = 0; t <= i; ++t) y += scores[t] * v[t * dim + d];
+        out[i * dim + d] = y * inv;
+    }
+}
+
+__global__ void attention_flash_kernel(const float* __restrict__ q, const float* __restrict__ k,
+                                      const float* __restrict__ v, float* __restrict__ out,
+                                      int seq, int dim) {
+    const int i = blockIdx.x;
+    if (i >= seq) return;
+    const float scale = rsqrtf(static_cast<float>(dim));
+    extern __shared__ float smem[];
+    float* scores = smem;
+    float* acc = smem + 32;
+    for (int d = threadIdx.x; d < dim; d += blockDim.x) acc[d] = 0.0f;
+    __shared__ float m_run;
+    __shared__ float l_run;
+    if (threadIdx.x == 0) {
+        m_run = -INFINITY;
+        l_run = 0.0f;
+    }
+    __syncthreads();
+    for (int t0 = 0; t0 <= i; t0 += 32) {
+        const int t1 = min(i + 1, t0 + 32);
+        const int width = t1 - t0;
+        if (threadIdx.x < width) {
+            const int t = t0 + threadIdx.x;
+            float dot = 0.0f;
+            for (int d = 0; d < dim; ++d) dot += q[i * dim + d] * k[t * dim + d];
+            scores[threadIdx.x] = dot * scale;
+        }
+        __syncthreads();
+        if (threadIdx.x == 0) {
+            float tile_max = -INFINITY;
+            for (int t = 0; t < width; ++t) tile_max = fmaxf(tile_max, scores[t]);
+            const float m_new = fmaxf(m_run, tile_max);
+            const float alpha = expf(m_run - m_new);
+            float tile_sum = 0.0f;
+            for (int t = 0; t < width; ++t) {
+                scores[t] = expf(scores[t] - m_new);
+                tile_sum += scores[t];
+            }
+            for (int d = 0; d < dim; ++d) acc[d] *= alpha;
+            for (int t = 0; t < width; ++t) {
+                for (int d = 0; d < dim; ++d) acc[d] += scores[t] * v[(t0 + t) * dim + d];
+            }
+            l_run = l_run * alpha + tile_sum;
+            m_run = m_new;
+        }
+        __syncthreads();
+    }
+    for (int d = threadIdx.x; d < dim; d += blockDim.x) out[i * dim + d] = acc[d] / l_run;
+}
+
 int ceil_div(int a, int b) { return (a + b - 1) / b; }
 
 } // namespace
@@ -248,6 +329,7 @@ double run_cuda_job(KernelJob& job) {
     const int n = job.rows * job.cols;
     const bool adam = job.kind == KernelKind::AdamW;
     DeviceBuffer a(*job.a), b(*job.b), out(job.a->size());
+    DeviceBuffer values(job.c ? *job.c : std::vector<float>(1, 0.0f));
     DeviceBuffer m(adam ? n : 1), v(adam ? n : 1);
     if (adam) {
         out.upload(*job.a);
@@ -281,6 +363,14 @@ double run_cuda_job(KernelJob& job) {
         case KernelKind::AdamW:
             adamw_kernel<<<ceil_div(n, kThreads), kThreads>>>(out.get(), b.get(), m.get(), v.get(), n,
                                                               kLr, kBeta1, kBeta2, kAdamEps, kWeightDecay);
+            break;
+        case KernelKind::AttentionNaive:
+            attention_naive_kernel<<<job.rows, 128, static_cast<std::size_t>(job.rows + 1) * sizeof(float)>>>(
+                a.get(), b.get(), values.get(), out.get(), job.rows, job.cols);
+            break;
+        case KernelKind::AttentionFlash:
+            attention_flash_kernel<<<job.rows, 128, static_cast<std::size_t>(32 + job.cols) * sizeof(float)>>>(
+                a.get(), b.get(), values.get(), out.get(), job.rows, job.cols);
             break;
         }
     };
