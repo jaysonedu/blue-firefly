@@ -1,6 +1,7 @@
 #pragma once
 
 #include "firefly/collectives.hpp"
+#include "firefly/pipeline.hpp"
 #include "firefly/profiler.hpp"
 #include "firefly/topology.hpp"
 
@@ -32,6 +33,8 @@ struct ParallelismConfig {
     bool activation_checkpointing = true;
     bool mixed_precision_bf16 = true;
     bool overlap_comm_backward = true;
+    PipelineSchedule pipeline_schedule = PipelineSchedule::OneFOneB;
+    int virtual_pipeline_stages = 1;
 };
 
 struct MemoryBreakdown {
@@ -70,6 +73,7 @@ struct TrainingStepSimulation {
     double bubble_time_us = 0.0;
     double total_step_time_us = 0.0;
     double pipeline_bubble_fraction = 0.0;
+    std::string pipeline_schedule = "1F1B";
     double mfu_percent = 0.0; // Model FLOPs Utilization
     double tokens_per_second = 0.0;
     std::vector<TraceEvent> trace_events;

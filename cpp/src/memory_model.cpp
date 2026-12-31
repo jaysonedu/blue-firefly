@@ -87,7 +87,12 @@ MemoryBreakdown MemoryAndTrainingModel::compute_memory_breakdown(
         act_bytes = boundary + one_layer;
     } else {
         // Stored activations scale with in-flight micro-batches in 1F1B (up to pp stages).
-        const double inflight = std::min(static_cast<double>(cfg.num_micro_batches), pp);
+        const double virtual_stages = cfg.pipeline_schedule == PipelineSchedule::Interleaved1F1B
+            ? static_cast<double>(std::max(1, cfg.virtual_pipeline_stages))
+            : 1.0;
+        const double inflight = (cfg.pipeline_schedule == PipelineSchedule::GPipe)
+            ? static_cast<double>(cfg.num_micro_batches)
+            : std::min(static_cast<double>(cfg.num_micro_batches), pp) * virtual_stages;
         act_bytes = inflight * layers_per_stage * s * b * h * (34.0 + (5.0 * a * s) / std::max(1.0, h)) / tp;
     }
 
@@ -210,45 +215,17 @@ TrainingStepSimulation MemoryAndTrainingModel::simulate_training_step(
     const double opt_bytes_moved = (sim.memory.weights_gb + sim.memory.gradients_gb + sim.memory.optimizer_states_gb) * 2.0 * kBytesPerGB;
     const double opt_us = opt_bytes_moved / (active_topo.gpu.hbm_bandwidth_gbps * 1e3);
 
-    // 1F1B Pipeline schedule across pp_size stages and num_micro_batches.
     const int pp = std::max(1, cfg.pp_size);
     const int m = std::max(1, cfg.num_micro_batches);
-    double max_stage_end_us = 0.0;
+    const auto pipeline = schedule_pipeline(
+        cfg.pipeline_schedule, pp, m, cfg.virtual_pipeline_stages, stage_fwd_us, stage_bwd_us);
+    const double max_stage_end_us = pipeline.makespan_us;
     double total_compute_active_us = 0.0;
+    for (const auto& op : pipeline.ops) {
+        if (op.stage == 0) total_compute_active_us += op.duration_us;
+    }
 
-    // Emit realistic 1F1B trace events for every rank in the cluster (capped cleanly at 32 ranks for trace size).
     const int trace_ranks = std::min(world, 32);
-    std::vector<double> stage_fwd_end(static_cast<std::size_t>(pp) * static_cast<std::size_t>(m), 0.0);
-    std::vector<double> stage_bwd_end(static_cast<std::size_t>(pp) * static_cast<std::size_t>(m), 0.0);
-
-    // Simplified exact 1F1B dependency schedule per pipeline stage:
-    // Forward(s, mb) starts after Forward(s-1, mb) and previous work on stage s.
-    // Backward(s, mb) starts after Forward(pp-1, mb) (or Backward(s+1, mb)) and previous work on stage s.
-    std::vector<double> stage_cursor(static_cast<std::size_t>(pp), 0.0);
-    for (int mb = 0; mb < m; ++mb) {
-        for (int s_idx = 0; s_idx < pp; ++s_idx) {
-            const double prev_stage = (s_idx > 0) ? stage_fwd_end[static_cast<std::size_t>(s_idx - 1) * m + mb] : 0.0;
-            const double start = std::max(stage_cursor[static_cast<std::size_t>(s_idx)], prev_stage);
-            const double end = start + stage_fwd_us;
-            stage_fwd_end[static_cast<std::size_t>(s_idx) * m + mb] = end;
-            stage_cursor[static_cast<std::size_t>(s_idx)] = end;
-            if (s_idx == 0) total_compute_active_us += stage_fwd_us;
-        }
-    }
-    for (int mb = 0; mb < m; ++mb) {
-        for (int s_idx = pp - 1; s_idx >= 0; --s_idx) {
-            const double fwd_done = stage_fwd_end[static_cast<std::size_t>(s_idx) * m + mb];
-            const double next_stage = (s_idx < pp - 1)
-                ? stage_bwd_end[static_cast<std::size_t>(s_idx + 1) * m + mb]
-                : fwd_done;
-            const double start = std::max(stage_cursor[static_cast<std::size_t>(s_idx)], next_stage);
-            const double end = start + stage_bwd_us;
-            stage_bwd_end[static_cast<std::size_t>(s_idx) * m + mb] = end;
-            stage_cursor[static_cast<std::size_t>(s_idx)] = end;
-            if (s_idx == 0) total_compute_active_us += stage_bwd_us;
-            max_stage_end_us = std::max(max_stage_end_us, end);
-        }
-    }
 
     // Overlap DP AllReduce / ReduceScatter with backward pass if enabled.
     const double total_bwd_window_us = stage_bwd_us * static_cast<double>(m);
@@ -260,16 +237,13 @@ TrainingStepSimulation MemoryAndTrainingModel::simulate_training_step(
 
     for (int r = 0; r < trace_ranks; ++r) {
         const int pp_stage = (r / std::max(1, cfg.tp_size)) % pp;
-        for (int mb = 0; mb < m; ++mb) {
-            const double f_end = stage_fwd_end[static_cast<std::size_t>(pp_stage) * m + mb];
-            const double b_end = stage_bwd_end[static_cast<std::size_t>(pp_stage) * m + mb];
+        for (const auto& op : pipeline.ops) {
+            if (op.stage != pp_stage) continue;
             sim.trace_events.push_back({
-                r, "compute", "FWD mb" + std::to_string(mb), "forward",
-                f_end - stage_fwd_us, stage_fwd_us, 0, -1, -1, mb, 0
-            });
-            sim.trace_events.push_back({
-                r, "compute", "BWD mb" + std::to_string(mb), "backward",
-                b_end - stage_bwd_us, stage_bwd_us, 0, -1, -1, mb, 0
+                r, "compute",
+                std::string(op.backward ? "BWD mb" : "FWD mb") + std::to_string(op.microbatch),
+                op.backward ? "backward" : "forward",
+                op.start_us, op.duration_us, 0, -1, -1, op.microbatch, op.virtual_stage
             });
         }
         if (dp_comm_us > 0.0) {
@@ -291,9 +265,16 @@ TrainingStepSimulation MemoryAndTrainingModel::simulate_training_step(
     sim.comm_time_us = dp_comm_us;
     sim.exposed_comm_time_us = exposed_comm_us;
     sim.optimizer_time_us = opt_us;
-    sim.pipeline_bubble_fraction = (pp > 1)
-        ? static_cast<double>(pp - 1) / static_cast<double>(m + pp - 1)
-        : 0.0;
+    sim.pipeline_schedule = pipeline_schedule_name(cfg.pipeline_schedule);
+    // Keep the closed-form 1F1B bubble so existing reports stay comparable.
+    // Other schedules report the idle fraction measured from the generated trace.
+    if (cfg.pipeline_schedule == PipelineSchedule::OneFOneB) {
+        sim.pipeline_bubble_fraction = (pp > 1)
+            ? static_cast<double>(pp - 1) / static_cast<double>(m + pp - 1)
+            : 0.0;
+    } else {
+        sim.pipeline_bubble_fraction = pp > 1 ? pipeline.bubble_fraction : 0.0;
+    }
     sim.bubble_time_us = std::max(0.0, max_stage_end_us - total_compute_active_us);
     sim.total_step_time_us = opt_start_us + opt_us;
 
