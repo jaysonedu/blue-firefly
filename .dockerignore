@@ -1,0 +1,13 @@
+.git
+.venv
+build
+build_cpp
+build_cuda
+build_*
+web/node_modules
+web/dist
+**/__pycache__
+**/*.pyd
+**/*.pyc
+.pytest_cache
+traces/*.json

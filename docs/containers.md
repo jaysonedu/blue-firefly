@@ -1,0 +1,11 @@
+# Containers
+
+The image builds the React observatory, compiles the C++ extension, and serves both the API and the static UI from one process.
+
+```powershell
+docker compose up --build
+```
+
+Open `http://127.0.0.1:8080`. The container uses CPU PyTorch so it runs on a workstation without an NVIDIA GPU. CUDA kernels stay optional and are compiled only when the image is built with a CUDA toolkit.
+
+The API listens on `0.0.0.0:8080` inside the container. `web/dist` is copied into the image so FastAPI can mount the observatory at `/`.

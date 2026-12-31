@@ -241,8 +241,18 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         except json.JSONDecodeError as exc:
             await websocket.send_json({"type": "error", "detail": str(exc)})
 
-    dist_path = web_dist_dir or (Path(__file__).resolve().parents[2] / "web" / "dist")
-    if dist_path.exists() and dist_path.is_dir():
+    candidates = []
+    if web_dist_dir is not None:
+        candidates.append(web_dist_dir)
+    candidates.extend(
+        [
+            Path(__file__).resolve().parents[2] / "web" / "dist",
+            Path.cwd() / "web" / "dist",
+            Path("/app/web/dist"),
+        ]
+    )
+    dist_path = next((path for path in candidates if path.exists() and path.is_dir()), None)
+    if dist_path is not None:
         app.mount("/", StaticFiles(directory=str(dist_path), html=True), name="observatory-ui")
 
     return app
