@@ -103,7 +103,7 @@ class DistRunRequest(BaseModel):
     bucket_cap_mb: float = Field(default=25.0, gt=0.0, le=512.0)
     zero1: bool = False
     activation_checkpointing: bool = False
-    strategy: Literal["ddp", "fsdp"] = "ddp"
+    strategy: Literal["ddp", "zero2", "fsdp"] = "ddp"
 
 
 class CudaBenchRequest(BaseModel):
