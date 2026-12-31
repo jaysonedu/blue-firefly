@@ -18,7 +18,7 @@ flowchart LR
     subgraph Runtime["Python Orchestration (python/firefly/)"]
         PYB["pybind11 Zero-Copy Bridge\n(_firefly_core)"]
         TORCH["PyTorch Distributed Runner\n(Gloo CPU / NCCL GPU DDP)"]
-        PLAN["Planner, MoE, Context, Serving, Checkpoint\n(DP×TP×PP, AllToAll, ring/Ulysses, KV, I/O)"]
+        PLAN["Planner, MoE, Context, Sequence, Serving, Checkpoint\n(DP×TP×PP, AllToAll, ring/Ulysses, SP, KV, I/O)"]
         API["FastAPI + WebSocket Server"]
     end
 
@@ -27,7 +27,7 @@ flowchart LR
         GANTT["Nsight-Style Timeline Trace"]
         VRAM["VRAM Sharding Breakdown"]
         ROOF["Roofline & Scaling Charts"]
-        VIEWS["Planner, MoE, Context, Serving, Checkpoint, Kernel Lab"]
+        VIEWS["Planner, MoE, Context, Sequence, Serving, Checkpoint, Kernel Lab"]
     end
 
     TOP --> COL
