@@ -24,6 +24,7 @@ import { LoraPanel } from "./components/LoraPanel";
 import { MoePanel } from "./components/MoePanel";
 import { HsdpPanel } from "./components/HsdpPanel";
 import { OffloadPanel } from "./components/OffloadPanel";
+import { OpsPanel } from "./components/OpsPanel";
 import { MemoryBreakdownView } from "./components/MemoryBreakdown";
 import { PlannerPanel } from "./components/PlannerPanel";
 import { ScalingRoofline } from "./components/ScalingRoofline";
@@ -42,7 +43,7 @@ import type {
   TrainingSimResult,
 } from "./types";
 
-type TabId = "collectives" | "parallelism" | "planner" | "moe" | "context" | "sequence" | "inference" | "lora" | "fp8" | "hsdp" | "offload" | "checkpoint" | "kernels" | "pytorch_ddp";
+type TabId = "collectives" | "parallelism" | "planner" | "moe" | "context" | "sequence" | "inference" | "lora" | "fp8" | "hsdp" | "offload" | "checkpoint" | "kernels" | "pytorch_ddp" | "ops";
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>("collectives");
@@ -548,6 +549,9 @@ export const App: React.FC = () => {
             <button className={`tab-btn ${activeTab === "kernels" ? "active" : ""}`} onClick={() => setActiveTab("kernels")}>
               <FlaskConical size={15} /> Kernel Lab
             </button>
+            <button className={`tab-btn ${activeTab === "ops" ? "active" : ""}`} onClick={() => setActiveTab("ops")}>
+              <Activity size={15} /> Ops
+            </button>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -674,6 +678,7 @@ export const App: React.FC = () => {
         {activeTab === "offload" && <OffloadPanel cluster={cluster} />}
         {activeTab === "checkpoint" && <CheckpointPanel />}
         {activeTab === "kernels" && <KernelLabPanel />}
+        {activeTab === "ops" && <OpsPanel />}
 
         {activeTab === "pytorch_ddp" && (
           <DistRunnerPanel
