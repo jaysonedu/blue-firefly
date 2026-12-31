@@ -312,6 +312,25 @@ export interface CheckpointResult {
   sharded: boolean;
 }
 
+export interface Fp8TrainingResult {
+  gpu_name: string;
+  fp8_native: boolean;
+  world_size: number;
+  keep_bf16_master: boolean;
+  bf16_memory_gb: number;
+  fp8_memory_gb: number;
+  memory_savings: number;
+  weight_bytes_saved_gb: number;
+  bf16_step_ms: number;
+  fp8_step_ms: number;
+  throughput_speedup: number;
+  bf16_tokens_per_s: number;
+  fp8_tokens_per_s: number;
+  fits_in_vram: boolean;
+  bf16_fits_in_vram: boolean;
+  vram_gb: number;
+}
+
 export interface HsdpResult {
   gpu_name: string;
   world_size: number;

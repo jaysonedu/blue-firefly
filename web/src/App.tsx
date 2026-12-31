@@ -17,6 +17,7 @@ import { CheckpointPanel } from "./components/CheckpointPanel";
 import { ContextParallelPanel } from "./components/ContextParallelPanel";
 import { SequenceParallelPanel } from "./components/SequenceParallelPanel";
 import { DistRunnerPanel, type DistOptions } from "./components/DistRunnerPanel";
+import { Fp8TrainingPanel } from "./components/Fp8TrainingPanel";
 import { InferencePanel } from "./components/InferencePanel";
 import { KernelLabPanel } from "./components/KernelLabPanel";
 import { LoraPanel } from "./components/LoraPanel";
@@ -41,7 +42,7 @@ import type {
   TrainingSimResult,
 } from "./types";
 
-type TabId = "collectives" | "parallelism" | "planner" | "moe" | "context" | "sequence" | "inference" | "lora" | "hsdp" | "offload" | "checkpoint" | "kernels" | "pytorch_ddp";
+type TabId = "collectives" | "parallelism" | "planner" | "moe" | "context" | "sequence" | "inference" | "lora" | "fp8" | "hsdp" | "offload" | "checkpoint" | "kernels" | "pytorch_ddp";
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>("collectives");
@@ -532,6 +533,9 @@ export const App: React.FC = () => {
             <button className={`tab-btn ${activeTab === "lora" ? "active" : ""}`} onClick={() => setActiveTab("lora")}>
               LoRA
             </button>
+            <button className={`tab-btn ${activeTab === "fp8" ? "active" : ""}`} onClick={() => setActiveTab("fp8")}>
+              FP8
+            </button>
             <button className={`tab-btn ${activeTab === "hsdp" ? "active" : ""}`} onClick={() => setActiveTab("hsdp")}>
               HSDP
             </button>
@@ -665,6 +669,7 @@ export const App: React.FC = () => {
         {activeTab === "sequence" && <SequenceParallelPanel cluster={cluster} />}
         {activeTab === "inference" && <InferencePanel cluster={cluster} />}
         {activeTab === "lora" && <LoraPanel cluster={cluster} />}
+        {activeTab === "fp8" && <Fp8TrainingPanel cluster={cluster} />}
         {activeTab === "hsdp" && <HsdpPanel cluster={cluster} />}
         {activeTab === "offload" && <OffloadPanel cluster={cluster} />}
         {activeTab === "checkpoint" && <CheckpointPanel />}
