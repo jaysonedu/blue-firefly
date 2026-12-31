@@ -79,6 +79,7 @@ def main() -> None:
     ddp_p.add_argument("--backend", default="auto", choices=["auto", "gloo", "nccl"])
     ddp_p.add_argument("--steps", type=int, default=5)
     ddp_p.add_argument("--trace-out", default=None)
+    ddp_p.add_argument("--strategy", default="ddp", choices=["ddp", "fsdp"])
     add_training_args(ddp_p)
 
     ker_p = sub.add_parser("kernels", help="Benchmark GEMM and fused Transformer kernels")
