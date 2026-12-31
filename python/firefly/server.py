@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.middleware.gzip import GZipMiddleware
 
 from .dist_runner import DistRunConfig, run_distributed_ddp
 from .engine import (
@@ -539,6 +540,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     if dist_path is not None:
         app.mount("/", StaticFiles(directory=str(dist_path), html=True), name="observatory-ui")
 
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     return app
 
 

@@ -17,4 +17,4 @@ firefly serve --host 0.0.0.0 --port 8080
 
 `firefly serve` logs startup and shutdown and gives in-flight requests 15 seconds to finish after SIGTERM. That is the drain window a container orchestrator should allow before SIGKILL.
 
-The observatory HTML is served with `Cache-Control: no-cache`. Hashed `/assets/` files are immutable for one year. Favicons are cached for one day. API responses are left uncached.
+The observatory HTML is served with `Cache-Control: no-cache`. Hashed `/assets/` files are immutable for one year. Favicons are cached for one day. API responses are left uncached. Responses are gzip-compressed when the client sends `Accept-Encoding: gzip`.
