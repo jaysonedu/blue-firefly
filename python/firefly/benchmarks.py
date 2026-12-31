@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import os
 import platform
 import statistics
+import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from typing import Any
 
 from fastapi.testclient import TestClient
 
-from .dist_runner import DistRunConfig, run_distributed_ddp
 from .engine import run_collective, run_kernels
 from .schemas import CollectiveRunRequest, KernelSuiteRequest
 from .server import create_app
@@ -83,19 +85,28 @@ def _time_kernels(gemm_dim: int, iterations: int) -> dict[str, Any]:
 
 
 def _time_distributed(strategy: str, steps: int) -> dict[str, Any]:
-    summary = run_distributed_ddp(
-        DistRunConfig(
-            world_size=2,
-            backend="gloo",
-            model_dim=128,
-            layers=2,
-            num_heads=4,
-            seq_len=32,
-            batch_size=8,
-            steps=steps,
-            strategy=strategy,
-        )
+    # Isolate each Gloo/FSDP spawn in a fresh interpreter so process-group teardown
+    # from one strategy cannot abort the next run.
+    script = f"""
+import json
+from firefly.dist_runner import DistRunConfig, run_distributed_ddp
+summary = run_distributed_ddp(DistRunConfig(
+    world_size=2, backend="gloo", model_dim=128, layers=2, num_heads=4,
+    seq_len=32, batch_size=8, steps={steps}, strategy={strategy!r},
+))
+keep = ("strategy", "backend", "world_size", "param_count", "shard_param_count",
+        "avg_step_time_us", "avg_tokens_per_second", "total_comm_bytes")
+print(json.dumps({{k: summary.get(k, summary["param_count"] if k == "shard_param_count" else None) for k in keep}}))
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        check=False,
+        capture_output=True,
+        text=True,
     )
+    if proc.returncode != 0:
+        raise RuntimeError(f"{strategy} benchmark failed: {proc.stderr.strip() or proc.stdout.strip()}")
+    summary = json.loads(proc.stdout.strip().splitlines()[-1])
     return {
         "strategy": strategy,
         "backend": summary["backend"],
