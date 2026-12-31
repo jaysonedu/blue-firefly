@@ -122,6 +122,8 @@ def topology_to_dict(topo: ClusterTopology) -> dict[str, Any]:
 def get_capabilities() -> dict[str, Any]:
     gpu_catalog = []
     for sku in [
+        GpuSku.B200_180GB,
+        GpuSku.H200_SXM_141GB,
         GpuSku.H100_SXM5_80GB,
         GpuSku.A100_SXM4_80GB,
         GpuSku.L40S_48GB,
@@ -142,10 +144,12 @@ def get_capabilities() -> dict[str, Any]:
 
     interconnect_catalog = []
     for kind in [
+        InterconnectKind.NVLink5,
         InterconnectKind.NVLink4,
         InterconnectKind.NVLink3,
         InterconnectKind.PCIeGen5,
         InterconnectKind.PCIeGen4,
+        InterconnectKind.InfiniBandXDR,
         InterconnectKind.InfiniBandNDR,
         InterconnectKind.RoCEv2,
         InterconnectKind.SharedMemory,

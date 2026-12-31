@@ -19,14 +19,18 @@ PYBIND11_MODULE(_firefly_core, m) {
         .value("PCIeGen4", firefly::InterconnectKind::PCIeGen4)
         .value("InfiniBandNDR", firefly::InterconnectKind::InfiniBandNDR)
         .value("RoCEv2", firefly::InterconnectKind::RoCEv2)
-        .value("SharedMemory", firefly::InterconnectKind::SharedMemory);
+        .value("SharedMemory", firefly::InterconnectKind::SharedMemory)
+        .value("NVLink5", firefly::InterconnectKind::NVLink5)
+        .value("InfiniBandXDR", firefly::InterconnectKind::InfiniBandXDR);
 
     py::enum_<firefly::GpuSku>(m, "GpuSku")
         .value("H100_SXM5_80GB", firefly::GpuSku::H100_SXM5_80GB)
         .value("A100_SXM4_80GB", firefly::GpuSku::A100_SXM4_80GB)
         .value("L40S_48GB", firefly::GpuSku::L40S_48GB)
         .value("RTX_4090_24GB", firefly::GpuSku::RTX_4090_24GB)
-        .value("SimulatedCPU", firefly::GpuSku::SimulatedCPU);
+        .value("SimulatedCPU", firefly::GpuSku::SimulatedCPU)
+        .value("H200_SXM_141GB", firefly::GpuSku::H200_SXM_141GB)
+        .value("B200_180GB", firefly::GpuSku::B200_180GB);
 
     py::enum_<firefly::CollectiveAlgo>(m, "CollectiveAlgo")
         .value("RingAllReduce", firefly::CollectiveAlgo::RingAllReduce)

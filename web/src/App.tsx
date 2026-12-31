@@ -261,6 +261,8 @@ export const App: React.FC = () => {
         <div className="field-group">
           <label className="field-label">GPU Architecture</label>
           <select value={gpuSku} onChange={(e) => setGpuSku(e.target.value)}>
+            <option value="B200_180GB">NVIDIA B200 (180 GB)</option>
+            <option value="H200_SXM_141GB">NVIDIA H200 SXM (141 GB)</option>
             <option value="H100_SXM5_80GB">NVIDIA H100 SXM5 (80 GB)</option>
             <option value="A100_SXM4_80GB">NVIDIA A100 SXM4 (80 GB)</option>
             <option value="L40S_48GB">NVIDIA L40S (48 GB)</option>
@@ -273,6 +275,7 @@ export const App: React.FC = () => {
           <div className="field-group">
             <label className="field-label">Intra-Node</label>
             <select value={intraLink} onChange={(e) => setIntraLink(e.target.value)}>
+              <option value="NVLink5">NVLink 5 (900 GB/s)</option>
               <option value="NVLink4">NVLink 4 (450 GB/s)</option>
               <option value="NVLink3">NVLink 3 (300 GB/s)</option>
               <option value="PCIeGen5">PCIe Gen5 (64 GB/s)</option>
@@ -283,6 +286,7 @@ export const App: React.FC = () => {
           <div className="field-group">
             <label className="field-label">Inter-Node</label>
             <select value={interLink} onChange={(e) => setInterLink(e.target.value)}>
+              <option value="InfiniBandXDR">IB XDR (100 GB/s)</option>
               <option value="InfiniBandNDR">IB NDR (50 GB/s)</option>
               <option value="RoCEv2">RoCEv2 (25 GB/s)</option>
               <option value="SharedMemory">SharedMem</option>
