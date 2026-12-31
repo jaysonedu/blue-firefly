@@ -197,3 +197,7 @@ class InferenceRequest(_ClusterRequest):
     speculative_tokens: int = Field(default=0, ge=0, le=16)
     draft_acceptance: float = Field(default=0.7, ge=0.0, le=1.0)
     draft_cost_ratio: float = Field(default=0.15, gt=0.0, le=1.0)
+    prefix_cache_hit_rate: float = Field(default=0.0, ge=0.0, le=1.0)
+    disaggregated: bool = False
+    prefill_gpus: int = Field(default=4, ge=1, le=64)
+    decode_gpus: int = Field(default=4, ge=1, le=64)
