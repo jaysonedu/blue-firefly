@@ -234,6 +234,7 @@ cmake_install.cmake
 CTestTestfile.cmake
 Testing/
 build_cpp/
+build_*/
 web/node_modules/
 web/dist/
 traces/*.json
