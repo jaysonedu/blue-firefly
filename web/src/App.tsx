@@ -68,6 +68,8 @@ export const App: React.FC = () => {
   const [strategy, setStrategy] = useState<"DDP" | "ZeRO1" | "ZeRO2" | "ZeRO3_FSDP">("ZeRO2");
   const [actCheckpoint, setActCheckpoint] = useState(true);
   const [overlapComm, setOverlapComm] = useState(true);
+  const [pipelineSchedule, setPipelineSchedule] = useState<"GPipe" | "1F1B" | "Interleaved1F1B">("1F1B");
+  const [virtualStages, setVirtualStages] = useState(2);
   const [trainingSim, setTrainingSim] = useState<TrainingSimResult | null>(null);
   const [loadingSim, setLoadingSim] = useState(false);
 
@@ -132,6 +134,8 @@ export const App: React.FC = () => {
       ckpt = actCheckpoint,
       ovlp = overlapComm,
       a = algo,
+      schedule = pipelineSchedule,
+      virt = virtualStages,
       shape?: { num_layers: number; hidden_dim: number; num_heads: number }
     ) => {
       setLoadingSim(true);
@@ -153,6 +157,8 @@ export const App: React.FC = () => {
           activation_checkpointing: ckpt,
           mixed_precision_bf16: true,
           overlap_comm_backward: ovlp,
+          pipeline_schedule: schedule,
+          virtual_pipeline_stages: schedule === "Interleaved1F1B" ? virt : 1,
         });
         setTrainingSim(result);
       } catch (err) {
@@ -161,7 +167,7 @@ export const App: React.FC = () => {
         setLoadingSim(false);
       }
     },
-    [gpusPerNode, gpuSku, intraLink, interLink, modelParamsB, dpSize, tpSize, ppSize, numMicroBatches, strategy, actCheckpoint, overlapComm, algo]
+    [gpusPerNode, gpuSku, intraLink, interLink, modelParamsB, dpSize, tpSize, ppSize, numMicroBatches, strategy, actCheckpoint, overlapComm, algo, pipelineSchedule, virtualStages]
   );
 
   const runDistBenchmark = async () => {
@@ -218,6 +224,7 @@ export const App: React.FC = () => {
     void runTrainingSim(
       gpusPerNode, gpuSku, intraLink, interLink, model.params_b, c.dp_size, c.tp_size, c.pp_size,
       c.num_micro_batches, c.strategy, c.activation_checkpointing, overlapComm, algo,
+      pipelineSchedule, virtualStages,
       { num_layers: model.layers, hidden_dim: model.hidden, num_heads: model.heads },
     );
   };
@@ -446,6 +453,21 @@ export const App: React.FC = () => {
           <span>Activation Checkpointing</span>
           <input type="checkbox" checked={actCheckpoint} onChange={(e) => setActCheckpoint(e.target.checked)} />
         </label>
+        <div className="field-group">
+          <label className="field-label">Pipeline Schedule</label>
+          <select value={pipelineSchedule} onChange={(e) => setPipelineSchedule(e.target.value as typeof pipelineSchedule)}>
+            <option value="GPipe">GPipe</option>
+            <option value="1F1B">1F1B</option>
+            <option value="Interleaved1F1B">Interleaved 1F1B</option>
+          </select>
+        </div>
+        {pipelineSchedule === "Interleaved1F1B" && (
+          <div className="field-group">
+            <label className="field-label">Virtual Stages</label>
+            <input type="number" min={2} max={8} value={virtualStages} onChange={(e) => setVirtualStages(Number(e.target.value))} />
+          </div>
+        )}
+
         <label className="toggle-row">
           <span>Overlap Backward &amp; Comm</span>
           <input type="checkbox" checked={overlapComm} onChange={(e) => setOverlapComm(e.target.checked)} />
@@ -571,11 +593,13 @@ export const App: React.FC = () => {
                 </div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">1F1B Pipeline Bubble</div>
+                <div className="kpi-label">{trainingSim.pipeline_schedule} Pipeline Bubble</div>
                 <div className="kpi-value" style={{ color: trainingSim.pipeline_bubble_fraction > 0.2 ? "var(--amber)" : "var(--emerald)" }}>
                   {(trainingSim.pipeline_bubble_fraction * 100).toFixed(1)}%
                 </div>
-                <div className="kpi-sub">(PP−1) / (M+PP−1)</div>
+                <div className="kpi-sub">
+                  {trainingSim.pipeline_schedule === "1F1B" ? "(PP−1) / (M+PP−1)" : "idle fraction from the scheduled trace"}
+                </div>
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">Roofline Regime</div>
@@ -596,7 +620,7 @@ export const App: React.FC = () => {
 
             <TimelineTrace
               events={trainingSim.trace_events}
-              title="3D Parallelism 1F1B & Backward-Comm Overlap Trace"
+              title={`3D Parallelism ${trainingSim.pipeline_schedule} & Backward-Comm Overlap Trace`}
               subtitle={`DP=${dpSize} × TP=${tpSize} × PP=${ppSize} · ${modelParamsB}B params · ${strategy}`}
             />
 

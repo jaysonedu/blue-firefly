@@ -80,6 +80,8 @@ class TrainingSimRequest(BaseModel):
     activation_checkpointing: bool = True
     mixed_precision_bf16: bool = True
     overlap_comm_backward: bool = True
+    pipeline_schedule: Literal["GPipe", "1F1B", "Interleaved1F1B"] = "1F1B"
+    virtual_pipeline_stages: int = Field(default=1, ge=1, le=8)
     gpu_sku: GpuSkuName = "H100_SXM5_80GB"
     gpus_per_node: int = Field(default=8, ge=1, le=64)
     intra_node_link: InterconnectName = "NVLink4"

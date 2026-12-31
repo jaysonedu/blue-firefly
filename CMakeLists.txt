@@ -20,6 +20,7 @@ set(FIREFLY_CORE_SOURCES
     cpp/src/collectives_ops.cpp
     cpp/src/schedule.cpp
     cpp/src/memory_model.cpp
+    cpp/src/pipeline.cpp
     cpp/src/kernel_lab.cpp
 )
 
@@ -84,7 +85,7 @@ endif()
 if(FIREFLY_BUILD_TESTS)
     include(CTest)
     enable_testing()
-    foreach(FIREFLY_TEST IN ITEMS test_firefly_core test_collectives test_collectives_ops test_schedule test_kernel_lab)
+    foreach(FIREFLY_TEST IN ITEMS test_firefly_core test_collectives test_collectives_ops test_pipeline test_schedule test_kernel_lab)
         add_executable(${FIREFLY_TEST} cpp/tests/${FIREFLY_TEST}.cpp)
         target_link_libraries(${FIREFLY_TEST} PRIVATE firefly_core)
         # Keep assert() active in Release builds so the suites actually check results.

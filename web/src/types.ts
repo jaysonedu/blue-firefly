@@ -134,6 +134,7 @@ export interface TrainingSimResult {
   bubble_time_us: number;
   total_step_time_us: number;
   pipeline_bubble_fraction: number;
+  pipeline_schedule: string;
   mfu_percent: number;
   tokens_per_second: number;
   trace_events: TraceEvent[];

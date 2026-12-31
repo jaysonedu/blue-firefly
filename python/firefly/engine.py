@@ -17,6 +17,7 @@ from . import (
     MemoryAndTrainingModel,
     ParallelismConfig,
     ShardingStrategy,
+    parse_pipeline_schedule,
     TraceEvent,
     TraceRecorder,
     is_cuda_compiled,
@@ -315,6 +316,8 @@ def simulate_training(req: TrainingSimRequest) -> dict[str, Any]:
     cfg.activation_checkpointing = req.activation_checkpointing
     cfg.mixed_precision_bf16 = req.mixed_precision_bf16
     cfg.overlap_comm_backward = req.overlap_comm_backward
+    cfg.pipeline_schedule = parse_pipeline_schedule(req.pipeline_schedule)
+    cfg.virtual_pipeline_stages = req.virtual_pipeline_stages
 
     sim = MemoryAndTrainingModel.simulate_training_step(cfg, topo)
     return {
@@ -338,6 +341,7 @@ def simulate_training(req: TrainingSimRequest) -> dict[str, Any]:
         "bubble_time_us": sim.bubble_time_us,
         "total_step_time_us": sim.total_step_time_us,
         "pipeline_bubble_fraction": sim.pipeline_bubble_fraction,
+        "pipeline_schedule": sim.pipeline_schedule,
         "mfu_percent": sim.mfu_percent,
         "tokens_per_second": sim.tokens_per_second,
         "trace_events": [_trace_event_to_dict(ev) for ev in sim.trace_events],
