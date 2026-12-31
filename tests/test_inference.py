@@ -47,6 +47,24 @@ def test_continuous_batching_and_speculation_raise_throughput() -> None:
     assert runtime["speculative_speedup"] > 1.0
 
 
+def test_prefix_cache_cuts_prefill_and_raises_capacity() -> None:
+    cold = estimate_inference(InferenceRequest(kv_allocator="paged"))
+    warm = estimate_inference(InferenceRequest(kv_allocator="paged", prefix_cache_hit_rate=0.75))
+    assert warm["uncached_prompt_tokens"] == 512
+    assert warm["current"]["ttft_ms"] < cold["current"]["ttft_ms"]
+    assert warm["max_batch_size"] > cold["max_batch_size"]
+    assert warm["current"]["tpot_ms"] == pytest.approx(cold["current"]["tpot_ms"])
+
+
+def test_disaggregation_bills_both_pools() -> None:
+    colocated = estimate_inference(InferenceRequest(tp_size=4))
+    split = estimate_inference(InferenceRequest(disaggregated=True, prefill_gpus=8, decode_gpus=4))
+    assert split["billed_gpus"] == 12
+    assert split["prefill_gpus"] == 8
+    assert split["current"]["ttft_ms"] < colocated["current"]["ttft_ms"]
+    assert split["current"]["usd_per_million_tokens"] != colocated["current"]["usd_per_million_tokens"]
+
+
 def test_model_too_large_for_one_gpu() -> None:
     res = estimate_inference(InferenceRequest(tp_size=1))
     assert res["max_batch_size"] == 0

@@ -72,6 +72,10 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
   const [allocator, setAllocator] = useState<"contiguous" | "paged">("paged");
   const [continuous, setContinuous] = useState(true);
   const [specTokens, setSpecTokens] = useState(4);
+  const [prefixHit, setPrefixHit] = useState(0);
+  const [disaggregated, setDisaggregated] = useState(false);
+  const [prefillGpus, setPrefillGpus] = useState(4);
+  const [decodeGpus, setDecodeGpus] = useState(4);
   const model = models.find((m) => m.id === modelId);
 
   const { data, error } = usePost<InferenceResult>("/api/inference/estimate", {
@@ -86,6 +90,10 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
     kv_allocator: allocator,
     continuous_batching: continuous,
     speculative_tokens: specTokens,
+    prefix_cache_hit_rate: prefixHit / 100,
+    disaggregated,
+    prefill_gpus: prefillGpus,
+    decode_gpus: decodeGpus,
     ...(model && {
       model_params_billions: model.params_b,
       num_layers: model.layers,
@@ -163,6 +171,29 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
           <Field label="Speculative Tokens" value={specTokens}>
             <input type="range" min={0} max={8} value={specTokens} onChange={(e) => setSpecTokens(Number(e.target.value))} />
           </Field>
+          <Field label="Prefix Cache Hit Rate" value={`${prefixHit}%`}>
+            <input type="range" min={0} max={95} step={5} value={prefixHit} onChange={(e) => setPrefixHit(Number(e.target.value))} />
+          </Field>
+          <Field label="Placement">
+            <select value={disaggregated ? "split" : "colocated"} onChange={(e) => setDisaggregated(e.target.value === "split")}>
+              <option value="colocated">Colocated prefill + decode</option>
+              <option value="split">Disaggregated pools</option>
+            </select>
+          </Field>
+          {disaggregated && (
+            <>
+              <Field label="Prefill GPUs">
+                <select value={prefillGpus} onChange={(e) => setPrefillGpus(Number(e.target.value))}>
+                  {[1, 2, 4, 8, 16].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </Field>
+              <Field label="Decode GPUs">
+                <select value={decodeGpus} onChange={(e) => setDecodeGpus(Number(e.target.value))}>
+                  {[1, 2, 4, 8, 16].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </Field>
+            </>
+          )}
         </div>
       </Card>
 
@@ -174,8 +205,8 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
             <Kpi label="Time to First Token" value={`${fmt(cur.ttft_ms)} ms`} sub={`${fmt(cur.e2e_latency_s, 1)} s end to end`} />
             <Kpi label="Time per Output Token" value={`${fmt(cur.tpot_ms, 1)} ms`} sub={`${fmt(cur.tokens_per_second_per_user)} tok/s per user`}
               color={cur.tpot_ms <= slo ? "var(--emerald)" : "var(--rose)"} />
-            <Kpi label="Output Throughput" value={`${fmtCompact(cur.tokens_per_second)} tok/s`} sub={`${fmtCompact(cur.tokens_per_second / data.tp_size)} tok/s per GPU`} color="var(--cyan)" />
-            <Kpi label="Cost / 1M Tokens" value={fmtUsd(cur.usd_per_million_tokens)} sub={`${data.tp_size} × ${data.gpu_name.replace("NVIDIA ", "")}`} color="var(--amber)" />
+            <Kpi label="Output Throughput" value={`${fmtCompact(cur.tokens_per_second)} tok/s`} sub={`${fmtCompact(cur.tokens_per_second / data.billed_gpus)} tok/s per GPU`} color="var(--cyan)" />
+            <Kpi label="Cost / 1M Tokens" value={fmtUsd(cur.usd_per_million_tokens)} sub={`${data.billed_gpus} × ${data.gpu_name.replace("NVIDIA ", "")}`} color="var(--amber)" />
           </div>
 
           <div className="grid-2">
@@ -202,6 +233,8 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
                 <dt>Reserved KV tokens</dt><dd className="mono">{fmt(data.reserved_tokens)}</dd>
                 <dt>Batch efficiency</dt><dd className="mono">{fmt(data.batch_efficiency * 100, 0)}%</dd>
                 <dt>Speculative speedup</dt><dd className="mono">{fmt(data.speculative_speedup, 2)}×</dd>
+                <dt>Uncached prompt tokens</dt><dd className="mono">{fmt(data.uncached_prompt_tokens)}</dd>
+                <dt>Billed GPUs</dt><dd className="mono">{data.disaggregated ? `${data.prefill_gpus} prefill + ${data.decode_gpus} decode` : data.tp_size}</dd>
                 <dt>Decode arithmetic intensity</dt><dd className="mono">{fmt(cur.decode_intensity, 1)} FLOP/B</dd>
                 <dt>Hardware ridge point</dt><dd className="mono">{fmt(data.ridge_point)} FLOP/B</dd>
                 <dt>Best batch within SLO</dt>
