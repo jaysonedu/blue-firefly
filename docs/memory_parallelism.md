@@ -22,8 +22,12 @@ For a Transformer with $L$ layers, hidden dimension $h$, sequence length $s$, mi
 - Standard activation memory scales as $O(L \cdot b \cdot s \cdot h)$ (plus $O(s^2)$ attention score matrices unless FlashAttention is active).
 - **Activation Checkpointing** trades ~33% extra forward compute to reduce activation VRAM from $O(L)$ to $O(\sqrt{L})$ or $O(1)$ per layer boundary.
 - **Tensor Parallelism ($N_{\text{TP}}$)**: Shards MLP and Attention heads intra-node across fast NVLink, dividing both weights and activations by $N_{\text{TP}}$ at the cost of 2 AllReduce collectives per Transformer layer (forward & backward).
-- **Pipeline Parallelism ($N_{\text{PP}}$ with 1F1B schedule)**: Partitions $L$ layers across pipeline stages. With $M_{\text{mb}}$ micro-batches, pipeline bubble fraction is:
+- **Pipeline Parallelism**: Partitions $L$ layers across pipeline stages. Firefly schedules three policies:
+  - **GPipe** runs every forward micro-batch before any backward, so activation memory scales with the full micro-batch count.
+  - **1F1B** warms up, then alternates one forward and one backward. The bubble fraction stays
 
 $$\text{Bubble Fraction} = \frac{N_{\text{PP}} - 1}{M_{\text{mb}} + N_{\text{PP}} - 1}$$
 
-Firefly's timeline tracer visualizes this exact **1F1B warmup / steady-state / cooldown bubble** alongside DDP/FSDP overlap!
+  - **Interleaved 1F1B** splits each stage into virtual chunks, shortening the warmup and the bubble at the cost of more in-flight activations.
+
+Firefly's timeline tracer visualizes the warmup / steady-state / cooldown bubble alongside DDP/FSDP overlap.
