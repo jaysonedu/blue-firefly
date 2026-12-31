@@ -9,6 +9,8 @@ import os
 import time
 import uuid
 from collections import Counter, defaultdict
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -98,12 +100,20 @@ def _cors_origins() -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    logger.info("firefly startup")
+    yield
+    logger.info("firefly shutdown")
+
+
 def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     configure_logging()
     app = FastAPI(
         title="Firefly GPU AI Infrastructure Observatory",
         version="0.1.0",
         description="C++20/CUDA distributed collectives, memory roofline, and PyTorch DDP telemetry API.",
+        lifespan=_lifespan,
     )
 
     origins = _cors_origins()

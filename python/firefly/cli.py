@@ -170,7 +170,13 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == "serve":
-        uvicorn.run("firefly.server:app", host=args.host, port=args.port, reload=False)
+        uvicorn.run(
+            "firefly.server:app",
+            host=args.host,
+            port=args.port,
+            reload=False,
+            timeout_graceful_shutdown=15,
+        )
     elif args.command == "bench":
         from .benchmarks import run_benchmarks
 
