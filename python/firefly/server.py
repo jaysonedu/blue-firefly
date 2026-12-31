@@ -22,8 +22,10 @@ from .engine import (
     run_cuda_benchmarks,
     simulate_training,
 )
+from .presets import CLUSTER_PRESETS
 from .schemas import (
     BandwidthSweepRequest,
+    ClusterPreset,
     CollectiveRunRequest,
     CudaBenchRequest,
     DistRunRequest,
@@ -58,6 +60,10 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     @app.get("/api/capabilities")
     def capabilities() -> dict[str, Any]:
         return get_capabilities()
+
+    @app.get("/api/presets", response_model=list[ClusterPreset])
+    def presets() -> list[ClusterPreset]:
+        return CLUSTER_PRESETS
 
     @app.post("/api/collectives/run")
     def api_run_collective(req: CollectiveRunRequest) -> dict[str, Any]:
