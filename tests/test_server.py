@@ -55,6 +55,20 @@ def test_request_id_is_echoed() -> None:
     assert resp.headers["X-Request-ID"] == "resume-bench-1"
 
 
+def test_unknown_api_returns_json_404(tmp_path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>spa</title>", encoding="utf-8")
+    live = TestClient(create_app(dist))
+    missing = live.get("/api/does-not-exist")
+    assert missing.status_code == 404
+    assert missing.json()["detail"] == "not found"
+    assert missing.headers["X-Request-ID"]
+    spa = live.get("/")
+    assert spa.status_code == 200
+    assert "spa" in spa.text
+
+
 def test_static_cache_headers(tmp_path) -> None:
     dist = tmp_path / "dist"
     assets = dist / "assets"
