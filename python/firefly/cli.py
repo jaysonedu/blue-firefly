@@ -54,7 +54,7 @@ def main() -> None:
     serve_p.add_argument("--host", default="127.0.0.1")
     serve_p.add_argument("--port", type=int, default=8080)
 
-    bench_p = sub.add_parser("bench", help="Run measured collective, kernel, DDP/FSDP, and API benchmarks")
+    bench_p = sub.add_parser("bench", help="Run measured collective, kernel, DDP/ZeRO-2/FSDP, and API benchmarks")
     bench_p.add_argument("--quick", action="store_true", help="smaller sizes for CI smoke runs")
     bench_p.add_argument("--out", default=None, help="write JSON results to this path")
 
