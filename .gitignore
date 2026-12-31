@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Firefly C++/CUDA/Node/Trace artifacts
+*.pyd
+*.dll
+*.exe
+*.exp
+*.lib
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+build_cpp/
+web/node_modules/
+web/dist/
+traces/*.json
+!traces/sample_*.json
