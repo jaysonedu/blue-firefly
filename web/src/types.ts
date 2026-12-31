@@ -312,6 +312,26 @@ export interface CheckpointResult {
   sharded: boolean;
 }
 
+export interface OffloadResult {
+  gpu_name: string;
+  target: string;
+  world_size: number;
+  params_per_rank: number;
+  gpu_memory_gb: number;
+  baseline_gpu_memory_gb: number;
+  gpu_savings: number;
+  host_memory_gb: number;
+  nvme_memory_gb: number;
+  transfer_bytes: number;
+  transfer_bandwidth_gbps: number;
+  transfer_ms: number;
+  compute_step_ms: number;
+  step_ms: number;
+  fits_in_vram: boolean;
+  vram_gb: number;
+  bottleneck: string;
+}
+
 export interface SequenceParallelResult {
   gpu_name: string;
   tensor_parallel: number;

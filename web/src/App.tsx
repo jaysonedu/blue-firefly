@@ -21,6 +21,7 @@ import { InferencePanel } from "./components/InferencePanel";
 import { KernelLabPanel } from "./components/KernelLabPanel";
 import { LoraPanel } from "./components/LoraPanel";
 import { MoePanel } from "./components/MoePanel";
+import { OffloadPanel } from "./components/OffloadPanel";
 import { MemoryBreakdownView } from "./components/MemoryBreakdown";
 import { PlannerPanel } from "./components/PlannerPanel";
 import { ScalingRoofline } from "./components/ScalingRoofline";
@@ -39,7 +40,7 @@ import type {
   TrainingSimResult,
 } from "./types";
 
-type TabId = "collectives" | "parallelism" | "planner" | "moe" | "context" | "sequence" | "inference" | "lora" | "checkpoint" | "kernels" | "pytorch_ddp";
+type TabId = "collectives" | "parallelism" | "planner" | "moe" | "context" | "sequence" | "inference" | "lora" | "offload" | "checkpoint" | "kernels" | "pytorch_ddp";
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>("collectives");
@@ -530,6 +531,9 @@ export const App: React.FC = () => {
             <button className={`tab-btn ${activeTab === "lora" ? "active" : ""}`} onClick={() => setActiveTab("lora")}>
               LoRA
             </button>
+            <button className={`tab-btn ${activeTab === "offload" ? "active" : ""}`} onClick={() => setActiveTab("offload")}>
+              Offload
+            </button>
             <button className={`tab-btn ${activeTab === "checkpoint" ? "active" : ""}`} onClick={() => setActiveTab("checkpoint")}>
               Checkpoint
             </button>
@@ -657,6 +661,7 @@ export const App: React.FC = () => {
         {activeTab === "sequence" && <SequenceParallelPanel cluster={cluster} />}
         {activeTab === "inference" && <InferencePanel cluster={cluster} />}
         {activeTab === "lora" && <LoraPanel cluster={cluster} />}
+        {activeTab === "offload" && <OffloadPanel cluster={cluster} />}
         {activeTab === "checkpoint" && <CheckpointPanel />}
         {activeTab === "kernels" && <KernelLabPanel />}
 
