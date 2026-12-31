@@ -23,7 +23,9 @@ from . import (
     run_cuda_ring_reduce_benchmark,
     run_cuda_roofline_gemm_benchmark,
 )
+from ._firefly_core import run_kernel_suite
 from .schemas import (
+    KernelSuiteRequest,
     BandwidthSweepRequest,
     CollectiveRunRequest,
     CudaBenchRequest,
@@ -367,6 +369,21 @@ def run_cuda_benchmarks(req: CudaBenchRequest) -> dict[str, Any]:
             "achieved_tflops": gemm.achieved_tflops,
             "message": gemm.message,
         },
+    }
+
+
+_KERNEL_FIELDS = (
+    "id", "name", "technique", "device", "shape", "time_ms", "gflops",
+    "bandwidth_gbps", "arithmetic_intensity", "max_abs_error", "verified",
+)
+
+
+def run_kernels(req: KernelSuiteRequest) -> dict[str, Any]:
+    suite = run_kernel_suite(**req.model_dump())
+    return {
+        "device": suite.device,
+        "device_name": suite.device_name,
+        "results": [{f: getattr(r, f) for f in _KERNEL_FIELDS} for r in suite.results],
     }
 
 

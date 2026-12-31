@@ -19,13 +19,14 @@ set(FIREFLY_CORE_SOURCES
     cpp/src/collectives.cpp
     cpp/src/schedule.cpp
     cpp/src/memory_model.cpp
+    cpp/src/kernel_lab.cpp
 )
 
 if(FIREFLY_ENABLE_CUDA)
     enable_language(CUDA)
     set(CMAKE_CUDA_STANDARD 17)
     set(CMAKE_CUDA_STANDARD_REQUIRED ON)
-    list(APPEND FIREFLY_CORE_SOURCES cpp/src/cuda_kernels.cu)
+    list(APPEND FIREFLY_CORE_SOURCES cpp/src/cuda_kernels.cu cpp/src/kernel_lab_cuda.cu)
 else()
     list(APPEND FIREFLY_CORE_SOURCES cpp/src/cuda_backend_stub.cpp)
 endif()
@@ -64,7 +65,7 @@ if(FIREFLY_BUILD_PYTHON)
     endif()
     find_package(pybind11 CONFIG REQUIRED)
 
-    pybind11_add_module(_firefly_core NO_EXTRAS cpp/src/bindings.cpp)
+    pybind11_add_module(_firefly_core NO_EXTRAS cpp/src/bindings.cpp cpp/src/bindings_kernels.cpp)
     target_link_libraries(_firefly_core PRIVATE firefly_core)
     set_target_properties(_firefly_core PROPERTIES
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/python/firefly"
@@ -82,7 +83,7 @@ endif()
 if(FIREFLY_BUILD_TESTS)
     include(CTest)
     enable_testing()
-    foreach(FIREFLY_TEST IN ITEMS test_firefly_core test_collectives test_schedule)
+    foreach(FIREFLY_TEST IN ITEMS test_firefly_core test_collectives test_schedule test_kernel_lab)
         add_executable(${FIREFLY_TEST} cpp/tests/${FIREFLY_TEST}.cpp)
         target_link_libraries(${FIREFLY_TEST} PRIVATE firefly_core)
         # Keep assert() active in Release builds so the suites actually check results.

@@ -9,6 +9,8 @@
 
 namespace py = pybind11;
 
+void bind_kernel_lab(py::module_& m);
+
 PYBIND11_MODULE(_firefly_core, m) {
     m.doc() = "Firefly C++20/CUDA Distributed AI Infrastructure Engine";
 
@@ -234,4 +236,6 @@ PYBIND11_MODULE(_firefly_core, m) {
     m.def("probe_cuda_devices", &firefly::cuda::probe_devices);
     m.def("run_cuda_ring_reduce_benchmark", &firefly::cuda::run_cuda_ring_reduce_benchmark);
     m.def("run_cuda_roofline_gemm_benchmark", &firefly::cuda::run_cuda_roofline_gemm_benchmark);
+
+    bind_kernel_lab(m);
 }
