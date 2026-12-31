@@ -2,7 +2,7 @@
 
 The API separates liveness from readiness. `GET /api/health` returns immediately. `GET /api/ready` returns 503 until the C++ core is loaded, which is the signal a container orchestrator should use before sending traffic. `GET /api/ops` returns a JSON snapshot of health, readiness, request counters, and mean latency by path. The observatory Ops tab polls that snapshot.
 
-Every HTTP response carries `X-Request-ID`. Clients may supply the header; otherwise Firefly generates one. Unhandled errors return JSON with the same request id.
+Every HTTP response carries `X-Request-ID`. Clients may supply the header; otherwise Firefly generates one. Unhandled errors return JSON with the same request id. Responses also set `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and a same-origin Content Security Policy that still allows the observatory's inline styles and WebSocket connections.
 
 `FIREFLY_CORS_ORIGINS` defaults to `*`. Set a comma-separated allow-list in production, for example `https://observatory.example`.
 
