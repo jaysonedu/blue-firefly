@@ -224,6 +224,7 @@ export interface InferencePoint {
   batch_size: number;
   fits: boolean;
   ttft_ms: number;
+  kv_transfer_ms: number;
   tpot_ms: number;
   e2e_latency_s: number;
   tokens_per_second: number;
@@ -256,6 +257,10 @@ export interface InferenceResult {
   prefill_gpus: number;
   decode_gpus: number;
   billed_gpus: number;
+  kv_transfer_tokens: number;
+  kv_transfer_bytes_per_seq: number;
+  kv_transfer_link: string | null;
+  kv_transfer_bandwidth_gbps: number;
   ridge_point: number;
   decode_regime: string;
   current: InferencePoint;

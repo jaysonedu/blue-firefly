@@ -10,7 +10,7 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 - Estimate ring-attention and Ulysses context-parallel layouts for long sequences.
 - Benchmark GEMM variants, fused RMSNorm, softmax, AdamW, and causal attention (naive and Flash-style online softmax), verified against FP64 references.
 - Search DP × TP × PP layouts and sharding strategies for the fastest training configuration that fits in memory.
-- Estimate LLM serving latency, throughput, and cost with paged KV cache, continuous batching, speculative decoding, prefix cache, and prefill/decode disaggregation.
+- Estimate LLM serving latency, throughput, and cost with paged KV cache, continuous batching, speculative decoding, prefix cache, prefill/decode disaggregation, and KV-cache transfer.
 - Estimate AdamW checkpoint size, sharded save time, and async-write stall.
 - Estimate LoRA and QLoRA training memory against a full fine-tune.
 - Estimate sharded training memory, communication time, pipeline bubbles, and roofline performance.

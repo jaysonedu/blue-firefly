@@ -61,8 +61,19 @@ def test_disaggregation_bills_both_pools() -> None:
     split = estimate_inference(InferenceRequest(disaggregated=True, prefill_gpus=8, decode_gpus=4))
     assert split["billed_gpus"] == 12
     assert split["prefill_gpus"] == 8
-    assert split["current"]["ttft_ms"] < colocated["current"]["ttft_ms"]
+    assert colocated["current"]["kv_transfer_ms"] == 0.0
+    assert split["current"]["kv_transfer_ms"] > 0.0
+    assert split["current"]["ttft_ms"] > split["current"]["kv_transfer_ms"]
     assert split["current"]["usd_per_million_tokens"] != colocated["current"]["usd_per_million_tokens"]
+
+
+def test_prefix_cache_reduces_disaggregated_kv_transfer() -> None:
+    cold = estimate_inference(InferenceRequest(disaggregated=True, prefill_gpus=4, decode_gpus=4))
+    warm = estimate_inference(
+        InferenceRequest(disaggregated=True, prefill_gpus=4, decode_gpus=4, prefix_cache_hit_rate=0.75)
+    )
+    assert warm["kv_transfer_tokens"] < cold["kv_transfer_tokens"]
+    assert warm["current"]["kv_transfer_ms"] < cold["current"]["kv_transfer_ms"]
 
 
 def test_model_too_large_for_one_gpu() -> None:
