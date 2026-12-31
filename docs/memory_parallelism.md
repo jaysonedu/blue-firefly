@@ -22,6 +22,7 @@ For a Transformer with $L$ layers, hidden dimension $h$, sequence length $s$, mi
 - Standard activation memory scales as $O(L \cdot b \cdot s \cdot h)$ (plus $O(s^2)$ attention score matrices unless FlashAttention is active).
 - **Activation Checkpointing** trades ~33% extra forward compute to reduce activation VRAM from $O(L)$ to $O(\sqrt{L})$ or $O(1)$ per layer boundary.
 - **Tensor Parallelism ($N_{\text{TP}}$)**: Shards MLP and Attention heads intra-node across fast NVLink, dividing both weights and activations by $N_{\text{TP}}$ at the cost of 2 AllReduce collectives per Transformer layer (forward & backward).
+- **Sequence Parallelism**: Megatron sequence parallel shards LayerNorm, dropout, and residual activations along the token axis (`seq_len / TP`) and replaces each tensor-parallel AllReduce with AllGather + ReduceScatter. See [sequence_parallel.md](sequence_parallel.md).
 - **Pipeline Parallelism**: Partitions $L$ layers across pipeline stages. Firefly schedules three policies:
   - **GPipe** runs every forward micro-batch before any backward, so activation memory scales with the full micro-batch count.
   - **1F1B** warms up, then alternates one forward and one backward. The bubble fraction stays

@@ -8,6 +8,7 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 - Schedule GPipe, 1F1B, and interleaved 1F1B pipelines and report bubble fraction from the executed trace.
 - Estimate Mixtral-style expert-parallel memory, AllToAll dispatch, and compute-communication overlap.
 - Estimate ring-attention and Ulysses context-parallel layouts for long sequences.
+- Estimate Megatron sequence-parallel activation sharding on top of tensor parallelism.
 - Benchmark GEMM variants, fused RMSNorm, softmax, AdamW, and causal attention (naive and Flash-style online softmax), verified against FP64 references.
 - Search DP × TP × PP layouts and sharding strategies for the fastest training configuration that fits in memory.
 - Estimate LLM serving latency, throughput, and cost with paged KV cache, continuous batching, speculative decoding, prefix cache, prefill/decode disaggregation, and KV-cache transfer.
@@ -38,7 +39,7 @@ npm ci
 npm run dev
 ```
 
-The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly context-parallel`, `firefly infer`, `firefly lora`, `firefly checkpoint`, and `firefly ddp`. Use `firefly --help` for options.
+The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly context-parallel`, `firefly sequence-parallel`, `firefly infer`, `firefly lora`, `firefly checkpoint`, and `firefly ddp`. Use `firefly --help` for options.
 
 A CPU container image is available with `docker compose up --build`. See [docs/containers.md](docs/containers.md).
 
@@ -62,6 +63,7 @@ See [docs/architecture.md](docs/architecture.md) for the system design and [CONT
 - [Memory and parallelism](docs/memory_parallelism.md)
 - [MoE expert parallel](docs/moe.md)
 - [Context parallelism](docs/context_parallel.md)
+- [Sequence parallelism](docs/sequence_parallel.md)
 - [Serving runtime](docs/serving.md)
 - [Kernel lab](docs/kernels.md)
 - [LoRA and QLoRA](docs/lora.md)
