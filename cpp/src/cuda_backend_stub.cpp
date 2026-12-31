@@ -1,4 +1,19 @@
 #include "firefly/cuda_backend.cuh"
+#include "firefly/kernel_lab.hpp"
+
+#include <stdexcept>
+
+namespace firefly::kernels {
+
+std::string cuda_device_name() {
+    return {};
+}
+
+double run_cuda_job(KernelJob&) {
+    throw std::runtime_error("Firefly was built without CUDA support");
+}
+
+} // namespace firefly::kernels
 
 namespace firefly::cuda {
 

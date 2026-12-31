@@ -1,5 +1,6 @@
 #include "firefly/cuda_backend.cuh"
 
+#include <algorithm>
 #include <chrono>
 #include <vector>
 
