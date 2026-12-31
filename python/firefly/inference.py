@@ -107,6 +107,22 @@ def estimate_inference(req: InferenceRequest) -> dict[str, Any]:
     max_batch = min(pool_batch(prefill), pool_batch(decode))
     act_per_token = req.hidden_dim * 2.0
     collectives = 2 * req.num_layers
+    transfer_tokens = uncached_prompt if hit > 0 else float(req.prompt_tokens)
+    transfer_bytes_per_seq = transfer_tokens * decode["kv_per_token"]
+    transfer_link = None
+    if req.disaggregated:
+        span = max(2, prefill_tp + decode_tp)
+        xfer_topo = build_topology(span, req.gpus_per_node, req.gpu_sku, req.intra_node_link, req.inter_node_link)
+        transfer_link = xfer_topo.link_between(0, span - 1)
+
+    def kv_transfer_s(batch: int) -> float:
+        if transfer_link is None or transfer_bytes_per_seq <= 0:
+            return 0.0
+        nbytes = batch * transfer_bytes_per_seq
+        # Prefill and decode pools can stripe the copy across min(P, D) NICs.
+        nics = max(1, min(prefill_tp, decode_tp))
+        bw = transfer_link.bandwidth_gbps * 1e9 * nics
+        return transfer_link.latency_us * 1e-6 + nbytes / bw
 
     def prefill_s(batch: int) -> float:
         tokens = batch * uncached_prompt
@@ -137,7 +153,8 @@ def estimate_inference(req: InferenceRequest) -> dict[str, Any]:
     seq_total = req.prompt_tokens + req.output_tokens
 
     def point(batch: int) -> dict[str, Any]:
-        ttft = prefill_s(batch)
+        xfer = kv_transfer_s(batch)
+        ttft = prefill_s(batch) + xfer
         tpot, intensity = decode_s(batch)
         tpot = tpot / spec_speedup
         e2e = ttft + tpot * req.output_tokens
@@ -147,6 +164,7 @@ def estimate_inference(req: InferenceRequest) -> dict[str, Any]:
             "batch_size": batch,
             "fits": batch <= max_batch,
             "ttft_ms": ttft * 1e3,
+            "kv_transfer_ms": xfer * 1e3,
             "tpot_ms": tpot * 1e3,
             "e2e_latency_s": e2e,
             "tokens_per_second": tps,
@@ -192,6 +210,12 @@ def estimate_inference(req: InferenceRequest) -> dict[str, Any]:
         "prefix_cache_hit_rate": hit,
         "cached_prompt_tokens": cached_tokens,
         "uncached_prompt_tokens": uncached_prompt,
+        "kv_transfer_tokens": transfer_tokens if req.disaggregated else 0.0,
+        "kv_transfer_bytes_per_seq": transfer_bytes_per_seq if req.disaggregated else 0.0,
+        "kv_transfer_link": transfer_link.kind.name if transfer_link is not None else None,
+        "kv_transfer_bandwidth_gbps": (
+            transfer_link.bandwidth_gbps * max(1, min(prefill_tp, decode_tp)) if transfer_link is not None else 0.0
+        ),
         "ridge_point": ridge,
         "decode_regime": "compute_bound" if current["decode_intensity"] >= ridge else "memory_bound",
         "current": current,
