@@ -12,11 +12,13 @@ from .engine import run_collective, run_kernels, simulate_training
 from .checkpoint import estimate_checkpoint
 from .context_parallel import estimate_context_parallel
 from .inference import estimate_inference
+from .lora import estimate_lora
 from .moe import estimate_expert_parallel
 from .planner import MODEL_PRESETS, plan_parallelism
 from .schemas import (
     CollectiveRunRequest,
     InferenceRequest,
+    LoraRequest,
     KernelSuiteRequest,
     CheckpointRequest,
     ContextParallelRequest,
@@ -114,6 +116,14 @@ def main() -> None:
     cp_p.add_argument("--seq-len", type=int, default=32768)
     cp_p.add_argument("--gpu", default="H100_SXM5_80GB")
 
+    lora_p = sub.add_parser("lora", help="Estimate LoRA or QLoRA training memory")
+    lora_p.add_argument("--model", default="llama3-70b", choices=sorted(MODEL_PRESETS))
+    lora_p.add_argument("--rank", type=int, default=16)
+    lora_p.add_argument("--dtype", default="nf4", choices=["bf16", "fp32", "nf4"])
+    lora_p.add_argument("--gpu", default="H100_SXM5_80GB")
+    lora_p.add_argument("--world-size", type=int, default=1)
+    lora_p.add_argument("--shard-frozen", action="store_true")
+
     ckpt_p = sub.add_parser("checkpoint", help="Estimate checkpoint size, save time, and step overhead")
     ckpt_p.add_argument("--params-b", type=float, default=70.6)
     ckpt_p.add_argument("--world-size", type=int, default=64)
@@ -191,6 +201,17 @@ def main() -> None:
             seq_len=args.seq_len,
         )
         print(json.dumps(estimate_context_parallel(req), indent=2))
+    elif args.command == "lora":
+        req = LoraRequest(
+            gpu_sku=args.gpu,
+            rank=args.rank,
+            base_dtype=args.dtype,
+            world_size=args.world_size,
+            shard_frozen=args.shard_frozen,
+            num_kv_heads=MODEL_PRESETS[args.model].kv_heads,
+            **_model_fields(args.model),
+        )
+        print(json.dumps(estimate_lora(req), indent=2))
     elif args.command == "checkpoint":
         req = CheckpointRequest(
             model_params_billions=args.params_b,

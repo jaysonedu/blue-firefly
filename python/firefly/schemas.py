@@ -180,6 +180,19 @@ class CheckpointRequest(BaseModel):
     async_write: bool = True
 
 
+class LoraRequest(_ClusterRequest):
+    num_kv_heads: int = Field(default=8, ge=1, le=256)
+    ffn_dim: int = Field(default=0, ge=0, le=131072)
+    rank: int = Field(default=16, ge=1, le=256)
+    base_dtype: Literal["bf16", "fp32", "nf4"] = "nf4"
+    adapt_attention: bool = True
+    adapt_mlp: bool = True
+    world_size: int = Field(default=1, ge=1, le=1024)
+    shard_frozen: bool = False
+    checkpoint_optimizer: bool = True
+    memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
+
+
 class InferenceRequest(_ClusterRequest):
     num_kv_heads: int = Field(default=8, ge=1, le=256)
     tp_size: int = Field(default=4, ge=1, le=64)

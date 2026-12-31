@@ -263,6 +263,30 @@ export interface InferenceResult {
   sweep: InferencePoint[];
 }
 
+export interface LoraResult {
+  gpu_name: string;
+  adapter_params: number;
+  adapter_params_millions: number;
+  trainable_fraction: number;
+  frozen_gb: number;
+  adapter_weights_gb: number;
+  adapter_optimizer_gb: number;
+  runtime_overhead_gb: number;
+  total_gb: number;
+  full_finetune_gb: number;
+  memory_savings: number;
+  checkpoint_gb: number;
+  fits_in_vram: boolean;
+  full_finetune_fits: boolean;
+  vram_gb: number;
+  capacity_gb: number;
+  base_dtype: string;
+  rank: number;
+  world_size: number;
+  shard_frozen: boolean;
+  qlora: boolean;
+}
+
 export interface CheckpointResult {
   weight_gb: number;
   optimizer_gb: number;

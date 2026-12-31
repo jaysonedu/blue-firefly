@@ -28,6 +28,7 @@ from dataclasses import asdict
 from .checkpoint import estimate_checkpoint
 from .context_parallel import estimate_context_parallel
 from .inference import estimate_inference
+from .lora import estimate_lora
 from .moe import estimate_expert_parallel
 from .planner import MODEL_PRESETS, plan_parallelism
 from .presets import CLUSTER_PRESETS
@@ -40,6 +41,7 @@ from .schemas import (
     CheckpointRequest,
     ContextParallelRequest,
     InferenceRequest,
+    LoraRequest,
     KernelSuiteRequest,
     MoeRequest,
     PlanRequest,
@@ -145,6 +147,13 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     @app.post("/api/inference/estimate")
     def api_inference(req: InferenceRequest) -> dict[str, Any]:
         return estimate_inference(req)
+
+    @app.post("/api/lora/estimate")
+    def api_lora(req: LoraRequest) -> dict[str, Any]:
+        try:
+            return estimate_lora(req)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/checkpoint/estimate")
     def api_checkpoint(req: CheckpointRequest) -> dict[str, Any]:
