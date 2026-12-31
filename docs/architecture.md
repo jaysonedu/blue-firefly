@@ -18,7 +18,7 @@ flowchart LR
     subgraph Runtime["Python Orchestration (python/firefly/)"]
         PYB["pybind11 Zero-Copy Bridge\n(_firefly_core)"]
         TORCH["PyTorch Distributed Runner\n(Gloo CPU / NCCL GPU DDP)"]
-        PLAN["Planner, MoE, Serving, Checkpoint\n(DP×TP×PP, AllToAll, KV cache, I/O)"]
+        PLAN["Planner, MoE, Context, Serving, Checkpoint\n(DP×TP×PP, AllToAll, ring/Ulysses, KV, I/O)"]
         API["FastAPI + WebSocket Server"]
     end
 
@@ -27,7 +27,7 @@ flowchart LR
         GANTT["Nsight-Style Timeline Trace"]
         VRAM["VRAM Sharding Breakdown"]
         ROOF["Roofline & Scaling Charts"]
-        VIEWS["Planner, MoE, Serving, Checkpoint, Kernel Lab"]
+        VIEWS["Planner, MoE, Context, Serving, Checkpoint, Kernel Lab"]
     end
 
     TOP --> COL
@@ -50,11 +50,11 @@ flowchart LR
 ## Design Principles
 
 1. **Real Execution + Hardware-Calibrated Modeling**
-   - **Native C++20 Collectives**: Firefly actually executes multi-threaded Ring AllReduce, Recursive Halving-Doubling (Tree) AllReduce, topology-aware Hierarchical AllReduce, AllGather, ReduceScatter, and AllToAll across simulated rank buffers with floating-point accuracy verification against sequential reference reductions. `Auto` selects the cheapest AllReduce algorithm from the analytical cost model. Pipeline traces cover GPipe, 1F1B, and interleaved 1F1B. MoE dispatch is modeled with AllToAll on the topology link.
+   - **Native C++20 Collectives**: Firefly actually executes multi-threaded Ring AllReduce, Recursive Halving-Doubling (Tree) AllReduce, topology-aware Hierarchical AllReduce, AllGather, ReduceScatter, and AllToAll across simulated rank buffers with floating-point accuracy verification against sequential reference reductions. `Auto` selects the cheapest AllReduce algorithm from the analytical cost model. Pipeline traces cover GPipe, 1F1B, and interleaved 1F1B. MoE dispatch is modeled with AllToAll on the topology link. Context parallelism shards long sequences with ring attention or Ulysses AllToAll.
    - **Real Multi-Process PyTorch DDP**: Spawns actual worker ranks using `torch.distributed` (`gloo` on CPU workstations, `nccl` on NVIDIA GPU clusters) training a micro-Transformer. Runs can enable gradient accumulation, BF16 gradient compression, ZeRO-1 optimizer sharding, and activation checkpointing while capturing gradient-sync, forward, backward, and optimizer timings.
    - **Hardware Topology & Roofline Simulator**: Models GPU SKUs (H100, H200, B200, A100, L40S, RTX 4090) and interconnects (NVLink 4/5, PCIe Gen5, InfiniBand NDR/XDR) to project bus bandwidth (`busbw`), algorithm bandwidth (`algbw`), and compute-vs-memory-bound regimes.
    - **Kernel Lab**: Benchmarks naive, tiled, and register-blocked GEMM plus fused RMSNorm, online softmax, AdamW, and causal attention (materialized scores versus Flash-style online softmax), then checks every result against an FP64 reference. CUDA kernels run when compiled with `-DFIREFLY_ENABLE_CUDA=ON`; otherwise the same suite runs on the CPU.
-   - **Capacity Planning**: Searches DP × TP × PP layouts, ZeRO/FSDP sharding, micro-batch size, and activation checkpointing; estimates Mixtral-style expert parallel; estimates LLM serving latency, paged KV-cache memory, continuous batching, speculative decoding, and cost against a latency SLO; and estimates sharded AdamW checkpoint I/O.
+   - **Capacity Planning**: Searches DP × TP × PP layouts, ZeRO/FSDP sharding, micro-batch size, and activation checkpointing; estimates Mixtral-style expert parallel; estimates ring-attention and Ulysses context parallel; estimates LLM serving latency, paged KV-cache memory, continuous batching, speculative decoding, and cost against a latency SLO; and estimates sharded AdamW checkpoint I/O.
 
 2. **Zero-Overhead Telemetry Schema**
    - Every collective step and training iteration emits structured microsecond trace events (`rank`, `stream`, `phase`, `start_us`, `duration_us`, `bytes`, `src_rank`, `dst_rank`, `chunk_id`).

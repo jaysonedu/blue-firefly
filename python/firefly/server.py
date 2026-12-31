@@ -26,6 +26,7 @@ from .engine import (
 from dataclasses import asdict
 
 from .checkpoint import estimate_checkpoint
+from .context_parallel import estimate_context_parallel
 from .inference import estimate_inference
 from .moe import estimate_expert_parallel
 from .planner import MODEL_PRESETS, plan_parallelism
@@ -37,6 +38,7 @@ from .schemas import (
     CudaBenchRequest,
     DistRunRequest,
     CheckpointRequest,
+    ContextParallelRequest,
     InferenceRequest,
     KernelSuiteRequest,
     MoeRequest,
@@ -152,6 +154,13 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     def api_moe(req: MoeRequest) -> dict[str, Any]:
         try:
             return estimate_expert_parallel(req)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/context-parallel/estimate")
+    def api_context_parallel(req: ContextParallelRequest) -> dict[str, Any]:
+        try:
+            return estimate_context_parallel(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

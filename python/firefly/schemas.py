@@ -159,6 +159,15 @@ class MoeRequest(_ClusterRequest):
     memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
 
 
+class ContextParallelRequest(_ClusterRequest):
+    num_kv_heads: int = Field(default=8, ge=1, le=256)
+    context_parallel: int = Field(default=8, ge=1, le=128)
+    algorithm: Literal["ring", "ulysses"] = "ring"
+    micro_batch_size: int = Field(default=1, ge=1, le=256)
+    seq_len: int = Field(default=32768, ge=16, le=1_048_576)
+    memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
+
+
 class CheckpointRequest(BaseModel):
     model_params_billions: float = Field(default=70.6, gt=0.01, le=2000.0)
     weight_dtype: Literal["bf16", "fp32"] = "bf16"
