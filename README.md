@@ -4,14 +4,17 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 
 ## Features
 
-- Simulate ring, recursive-halving/doubling, and topology-aware hierarchical AllReduce, with automatic algorithm selection.
-- Benchmark GEMM variants and fused RMSNorm, softmax, and AdamW kernels, verified against FP64 references.
+- Simulate ring, recursive-halving/doubling, and topology-aware hierarchical AllReduce, plus AllGather, ReduceScatter, and AllToAll, with automatic algorithm selection.
+- Schedule GPipe, 1F1B, and interleaved 1F1B pipelines and report bubble fraction from the executed trace.
+- Estimate Mixtral-style expert-parallel memory, AllToAll dispatch, and compute-communication overlap.
+- Benchmark GEMM variants, fused RMSNorm, softmax, AdamW, and causal attention (naive and Flash-style online softmax), verified against FP64 references.
 - Search DP × TP × PP layouts and sharding strategies for the fastest training configuration that fits in memory.
-- Estimate LLM serving latency, throughput, and cost from a roofline model with grouped-query KV cache.
+- Estimate LLM serving latency, throughput, and cost with paged KV cache, continuous batching, and speculative decoding.
+- Estimate AdamW checkpoint size, sharded save time, and async-write stall.
 - Estimate sharded training memory, communication time, pipeline bubbles, and roofline performance.
 - Run a real multi-process PyTorch DDP micro-Transformer with Gloo or NCCL and export Chrome trace JSON.
 - Explore simulation results and traces in the web observatory.
-- Build CUDA kernels optionally with a CUDA-enabled CMake toolchain.
+- Build CUDA kernels optionally with a CUDA-enabled CMake toolchain, or run the CPU observatory in Docker.
 
 ## Quick start
 
@@ -32,7 +35,9 @@ npm ci
 npm run dev
 ```
 
-The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly infer`, and `firefly ddp`. Use `firefly --help` for options.
+The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly infer`, `firefly checkpoint`, and `firefly ddp`. Use `firefly --help` for options.
+
+A CPU container image is available with `docker compose up --build`. See [docs/containers.md](docs/containers.md).
 
 ## Build and test
 
@@ -46,3 +51,15 @@ python -m pytest
 To compile the optional CUDA backend, configure CMake with `-DFIREFLY_ENABLE_CUDA=ON`.
 
 See [docs/architecture.md](docs/architecture.md) for the system design and [CONTRIBUTING.md](CONTRIBUTING.md) for development setup.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Collectives math](docs/collectives_math.md)
+- [Memory and parallelism](docs/memory_parallelism.md)
+- [MoE expert parallel](docs/moe.md)
+- [Serving runtime](docs/serving.md)
+- [Kernel lab](docs/kernels.md)
+- [Checkpoint I/O](docs/checkpoint.md)
+- [Containers](docs/containers.md)
+- [Cloud GPU notes](docs/cloud_gpu_guide.md)
