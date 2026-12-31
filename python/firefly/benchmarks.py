@@ -12,8 +12,6 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi.testclient import TestClient
-
 from .engine import run_collective, run_kernels
 from .schemas import CollectiveRunRequest, KernelSuiteRequest
 from .server import create_app
@@ -121,6 +119,8 @@ print(json.dumps({{k: summary.get(k, summary["param_count"] if k == "shard_param
 
 
 def _time_api(repeats: int) -> dict[str, Any]:
+    from fastapi.testclient import TestClient
+
     client = TestClient(create_app())
     endpoints = [
         ("GET", "/api/health", None),
