@@ -15,6 +15,7 @@ from .inference import estimate_inference
 from .sequence_parallel import estimate_sequence_parallel
 from .lora import estimate_lora
 from .moe import estimate_expert_parallel
+from .fp8_training import estimate_fp8_training
 from .hsdp import estimate_hsdp
 from .offload import estimate_offload
 from .planner import MODEL_PRESETS, plan_parallelism
@@ -27,6 +28,7 @@ from .schemas import (
     ContextParallelRequest,
     SequenceParallelRequest,
     MoeRequest,
+    Fp8TrainingRequest,
     HsdpRequest,
     OffloadRequest,
     PlanRequest,
@@ -131,6 +133,12 @@ def main() -> None:
     sp_p.add_argument("--seq-len", type=int, default=8192)
     sp_p.add_argument("--gpu", default="H100_SXM5_80GB")
     sp_p.add_argument("--no-sp", action="store_true", help="price tensor parallel without sequence sharding")
+
+    fp8_p = sub.add_parser("fp8-training", help="Estimate FP8 training memory and throughput")
+    fp8_p.add_argument("--model", default="llama3-70b", choices=sorted(MODEL_PRESETS))
+    fp8_p.add_argument("--world-size", type=int, default=8)
+    fp8_p.add_argument("--gpu", default="H100_SXM5_80GB")
+    fp8_p.add_argument("--no-master", action="store_true", help="omit the BF16 master weights")
 
     hsdp_p = sub.add_parser("hsdp", help="Estimate hybrid sharded data parallel layouts")
     hsdp_p.add_argument("--model", default="llama3-70b", choices=sorted(MODEL_PRESETS))
@@ -248,6 +256,14 @@ def main() -> None:
             seq_len=args.seq_len,
         )
         print(json.dumps(estimate_sequence_parallel(req), indent=2))
+    elif args.command == "fp8-training":
+        req = Fp8TrainingRequest(
+            gpu_sku=args.gpu,
+            world_size=args.world_size,
+            keep_bf16_master=not args.no_master,
+            **_model_fields(args.model),
+        )
+        print(json.dumps(estimate_fp8_training(req), indent=2))
     elif args.command == "hsdp":
         req = HsdpRequest(
             gpu_sku=args.gpu,
