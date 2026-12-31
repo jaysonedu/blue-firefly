@@ -11,6 +11,15 @@ from firefly.server import app, create_app
 client = TestClient(app)
 
 
+def test_lifespan_logs_startup_and_shutdown(capsys) -> None:
+    with TestClient(create_app()) as live:
+        assert live.get("/api/health").status_code == 200
+    captured = capsys.readouterr()
+    text = captured.out + captured.err
+    assert "firefly startup" in text
+    assert "firefly shutdown" in text
+
+
 def test_health_endpoint() -> None:
     resp = client.get("/api/health")
     assert resp.status_code == 200
