@@ -37,6 +37,8 @@ def test_health_endpoint() -> None:
     body = resp.json()
     assert body["status"] == "ok"
     assert body["service"] == "firefly"
+    assert body["version"] == "0.1.0"
+    assert body["uptime_seconds"] >= 0.0
     assert resp.headers["X-Request-ID"]
 
 
@@ -113,6 +115,7 @@ def test_ops_snapshot() -> None:
     assert body["status"] == "ready"
     assert body["health"] == "ok"
     assert body["cpp_core_loaded"] is True
+    assert body["uptime_seconds"] >= 0.0
     assert any(row["path"] == "/api/health" for row in body["requests"])
     assert any(row["path"] == "/api/health" and row["avg_ms"] >= 0.0 for row in body["latency"])
 
@@ -123,6 +126,8 @@ def test_prometheus_metrics() -> None:
     assert resp.status_code == 200
     assert "text/plain" in resp.headers["content-type"]
     assert "firefly_up 1" in resp.text
+    assert "firefly_uptime_seconds" in resp.text
+    assert 'firefly_build_info{version="0.1.0"} 1' in resp.text
     assert 'firefly_http_requests_total{method="GET",path="/api/health"' in resp.text
     assert "firefly_http_request_duration_seconds_count" in resp.text
 
