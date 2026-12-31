@@ -152,15 +152,16 @@ TrainingStepSimulation MemoryAndTrainingModel::simulate_training_step(
     // Tensor-parallel intra-layer AllReduce overhead per micro-batch (2 AllReduces per layer).
     double tp_comm_us = 0.0;
     if (cfg.tp_size > 1) {
-        const std::size_t act_tensor_bytes = static_cast<std::size_t>(cfg.micro_batch_size * cfg.seq_len * cfg.hidden_dim * 2);
+        // Use the analytical model: executing the full activation tensor would cost
+        // gigabytes of host memory for large configurations.
+        const std::size_t act_tensor_bytes = static_cast<std::size_t>(cfg.micro_batch_size) *
+            static_cast<std::size_t>(cfg.seq_len) * static_cast<std::size_t>(cfg.hidden_dim) * 2;
         const int layers_per_stage = std::max(1, cfg.num_layers / cfg.pp_size);
         const ClusterTopology tp_topo = ClusterTopology::build(
             cfg.tp_size, active_topo.gpus_per_node, active_topo.gpu.sku,
             active_topo.intra_node_link, active_topo.inter_node_link);
-        const auto tp_res = CollectiveEngine::run_allreduce(
-            cfg.tp_size, std::max<std::size_t>(cfg.tp_size, act_tensor_bytes / 4),
-            CollectiveAlgo::RingAllReduce, tp_topo);
-        tp_comm_us = tp_res.simulated_time_us * 2.0 * static_cast<double>(layers_per_stage);
+        const double tp_step_us = CollectiveEngine::sweep_bandwidth(tp_topo, {act_tensor_bytes}).front().ring_time_us;
+        tp_comm_us = tp_step_us * 2.0 * static_cast<double>(layers_per_stage);
     }
 
     const double stage_fwd_us = mb_fwd_us + 0.5 * tp_comm_us;
@@ -187,6 +188,22 @@ TrainingStepSimulation MemoryAndTrainingModel::simulate_training_step(
             : 2 * static_cast<int>(std::ceil(std::log2(p)));
         dp_comm_us = (static_cast<double>(rounds) * link_lat +
                       (factor * comm_mult * static_cast<double>(grad_bytes)) / (link_bw * 1e3));
+
+        if (cfg.collective_algo == CollectiveAlgo::HierarchicalAllReduce ||
+            cfg.collective_algo == CollectiveAlgo::Auto) {
+            const int dp_per_node = std::max(1, active_topo.gpus_per_node / std::max(1, cfg.tp_size));
+            const ClusterTopology dp_topo = ClusterTopology::build(
+                cfg.dp_size, dp_per_node, active_topo.gpu.sku,
+                active_topo.intra_node_link, active_topo.inter_node_link);
+            const auto pt = CollectiveEngine::sweep_bandwidth(dp_topo, {grad_bytes}).front();
+            const CollectiveAlgo chosen = cfg.collective_algo == CollectiveAlgo::Auto
+                ? CollectiveEngine::parse_algo(pt.best_algorithm)
+                : cfg.collective_algo;
+            double modeled = pt.ring_time_us;
+            if (chosen == CollectiveAlgo::RecursiveHalvingDoubling) modeled = pt.tree_time_us;
+            if (chosen == CollectiveAlgo::HierarchicalAllReduce && pt.hier_time_us > 0.0) modeled = pt.hier_time_us;
+            dp_comm_us = modeled * comm_mult;
+        }
     }
 
     // Optimizer step (memory-bandwidth bound over local weights/optimizer states).

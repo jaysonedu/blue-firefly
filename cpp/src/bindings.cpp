@@ -34,7 +34,9 @@ PYBIND11_MODULE(_firefly_core, m) {
 
     py::enum_<firefly::CollectiveAlgo>(m, "CollectiveAlgo")
         .value("RingAllReduce", firefly::CollectiveAlgo::RingAllReduce)
-        .value("RecursiveHalvingDoubling", firefly::CollectiveAlgo::RecursiveHalvingDoubling);
+        .value("RecursiveHalvingDoubling", firefly::CollectiveAlgo::RecursiveHalvingDoubling)
+        .value("HierarchicalAllReduce", firefly::CollectiveAlgo::HierarchicalAllReduce)
+        .value("Auto", firefly::CollectiveAlgo::Auto);
 
     py::enum_<firefly::ShardingStrategy>(m, "ShardingStrategy")
         .value("DDP", firefly::ShardingStrategy::DDP)
@@ -128,7 +130,11 @@ PYBIND11_MODULE(_firefly_core, m) {
         .def_readonly("ring_busbw_gbps", &firefly::BandwidthSweepPoint::ring_busbw_gbps)
         .def_readonly("tree_time_us", &firefly::BandwidthSweepPoint::tree_time_us)
         .def_readonly("tree_algbw_gbps", &firefly::BandwidthSweepPoint::tree_algbw_gbps)
-        .def_readonly("tree_busbw_gbps", &firefly::BandwidthSweepPoint::tree_busbw_gbps);
+        .def_readonly("tree_busbw_gbps", &firefly::BandwidthSweepPoint::tree_busbw_gbps)
+        .def_readonly("hier_time_us", &firefly::BandwidthSweepPoint::hier_time_us)
+        .def_readonly("hier_algbw_gbps", &firefly::BandwidthSweepPoint::hier_algbw_gbps)
+        .def_readonly("hier_busbw_gbps", &firefly::BandwidthSweepPoint::hier_busbw_gbps)
+        .def_readonly("best_algorithm", &firefly::BandwidthSweepPoint::best_algorithm);
 
     py::class_<firefly::CollectiveEngine>(m, "CollectiveEngine")
         .def_static("parse_algo", &firefly::CollectiveEngine::parse_algo)
@@ -137,7 +143,8 @@ PYBIND11_MODULE(_firefly_core, m) {
             "run_allreduce",
             &firefly::CollectiveEngine::run_allreduce,
             py::call_guard<py::gil_scoped_release>())
-        .def_static("sweep_bandwidth", &firefly::CollectiveEngine::sweep_bandwidth);
+        .def_static("sweep_bandwidth", &firefly::CollectiveEngine::sweep_bandwidth)
+        .def_static("select_algorithm", &firefly::CollectiveEngine::select_algorithm);
 
     py::class_<firefly::ParallelismConfig>(m, "ParallelismConfig")
         .def(py::init<>())
