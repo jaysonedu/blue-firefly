@@ -312,6 +312,27 @@ export interface CheckpointResult {
   sharded: boolean;
 }
 
+export interface HsdpResult {
+  gpu_name: string;
+  world_size: number;
+  shard_group_size: number;
+  replica_groups: number;
+  params_per_rank: number;
+  gpu_memory_gb: number;
+  fsdp_gpu_memory_gb: number;
+  ddp_gpu_memory_gb: number;
+  intra_link: string;
+  inter_link: string;
+  fsdp_comm_ms: number;
+  replica_comm_ms: number;
+  comm_ms: number;
+  compute_ms: number;
+  step_ms: number;
+  fits_in_vram: boolean;
+  vram_gb: number;
+  bottleneck: string;
+}
+
 export interface OffloadResult {
   gpu_name: string;
   target: string;
