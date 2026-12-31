@@ -19,6 +19,15 @@ def test_health_endpoint() -> None:
     assert body["service"] == "firefly"
 
 
+def test_prometheus_metrics() -> None:
+    client.get("/api/health")
+    resp = client.get("/metrics")
+    assert resp.status_code == 200
+    assert "text/plain" in resp.headers["content-type"]
+    assert "firefly_up 1" in resp.text
+    assert 'firefly_http_requests_total{method="GET",path="/api/health"' in resp.text
+
+
 def test_collectives_and_sweep_endpoints() -> None:
     r1 = client.post(
         "/api/collectives/run",
