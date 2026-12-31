@@ -52,5 +52,6 @@ We use [Conventional Commits](https://www.conventionalcommits.org/):
 - `feat(python): ...` — Python bindings, PyTorch distributed runner, FastAPI telemetry
 - `feat(ui): ...` — React/TypeScript observatory components
 - `docs: ...` — Architecture notes, mathematical derivations, guides
+- `feat: ...` — Cross-cutting features such as container images and CLI entry points
 - `test: ...` — Unit, integration, and numerical accuracy tests
 - `ci: ...` — GitHub Actions workflows and build automation
