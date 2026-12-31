@@ -25,6 +25,7 @@ from .engine import (
 )
 from dataclasses import asdict
 
+from .checkpoint import estimate_checkpoint
 from .inference import estimate_inference
 from .moe import estimate_expert_parallel
 from .planner import MODEL_PRESETS, plan_parallelism
@@ -35,6 +36,7 @@ from .schemas import (
     CollectiveRunRequest,
     CudaBenchRequest,
     DistRunRequest,
+    CheckpointRequest,
     InferenceRequest,
     KernelSuiteRequest,
     MoeRequest,
@@ -141,6 +143,10 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     @app.post("/api/inference/estimate")
     def api_inference(req: InferenceRequest) -> dict[str, Any]:
         return estimate_inference(req)
+
+    @app.post("/api/checkpoint/estimate")
+    def api_checkpoint(req: CheckpointRequest) -> dict[str, Any]:
+        return estimate_checkpoint(req)
 
     @app.post("/api/moe/estimate")
     def api_moe(req: MoeRequest) -> dict[str, Any]:
