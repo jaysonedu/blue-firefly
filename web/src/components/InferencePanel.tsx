@@ -205,8 +205,8 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
             <Kpi label="Time to First Token" value={`${fmt(cur.ttft_ms)} ms`} sub={`${fmt(cur.e2e_latency_s, 1)} s end to end`} />
             <Kpi label="Time per Output Token" value={`${fmt(cur.tpot_ms, 1)} ms`} sub={`${fmt(cur.tokens_per_second_per_user)} tok/s per user`}
               color={cur.tpot_ms <= slo ? "var(--emerald)" : "var(--rose)"} />
-            <Kpi label="Output Throughput" value={`${fmtCompact(cur.tokens_per_second)} tok/s`} sub={`${fmtCompact(cur.tokens_per_second / data.tp_size)} tok/s per GPU`} color="var(--cyan)" />
-            <Kpi label="Cost / 1M Tokens" value={fmtUsd(cur.usd_per_million_tokens)} sub={`${data.tp_size} × ${data.gpu_name.replace("NVIDIA ", "")}`} color="var(--amber)" />
+            <Kpi label="Output Throughput" value={`${fmtCompact(cur.tokens_per_second)} tok/s`} sub={`${fmtCompact(cur.tokens_per_second / data.billed_gpus)} tok/s per GPU`} color="var(--cyan)" />
+            <Kpi label="Cost / 1M Tokens" value={fmtUsd(cur.usd_per_million_tokens)} sub={`${data.billed_gpus} × ${data.gpu_name.replace("NVIDIA ", "")}`} color="var(--amber)" />
           </div>
 
           <div className="grid-2">
