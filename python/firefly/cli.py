@@ -10,6 +10,7 @@ import uvicorn
 from .dist_runner import DistRunConfig, add_training_args, run_distributed_ddp, training_kwargs
 from .engine import run_collective, run_kernels, simulate_training
 from .checkpoint import estimate_checkpoint
+from .context_parallel import estimate_context_parallel
 from .inference import estimate_inference
 from .moe import estimate_expert_parallel
 from .planner import MODEL_PRESETS, plan_parallelism
@@ -18,6 +19,7 @@ from .schemas import (
     InferenceRequest,
     KernelSuiteRequest,
     CheckpointRequest,
+    ContextParallelRequest,
     MoeRequest,
     PlanRequest,
     TrainingSimRequest,
@@ -102,6 +104,12 @@ def main() -> None:
     moe_p.add_argument("--gpu", default="H100_SXM5_80GB")
     moe_p.add_argument("--seq-len", type=int, default=4096)
 
+    cp_p = sub.add_parser("context-parallel", help="Estimate ring-attention or Ulysses context parallelism")
+    cp_p.add_argument("--cp", type=int, default=8)
+    cp_p.add_argument("--algo", default="ring", choices=["ring", "ulysses"])
+    cp_p.add_argument("--seq-len", type=int, default=32768)
+    cp_p.add_argument("--gpu", default="H100_SXM5_80GB")
+
     ckpt_p = sub.add_parser("checkpoint", help="Estimate checkpoint size, save time, and step overhead")
     ckpt_p.add_argument("--params-b", type=float, default=70.6)
     ckpt_p.add_argument("--world-size", type=int, default=64)
@@ -167,6 +175,14 @@ def main() -> None:
             seq_len=args.seq_len,
         )
         print(json.dumps(estimate_expert_parallel(req), indent=2))
+    elif args.command == "context-parallel":
+        req = ContextParallelRequest(
+            gpu_sku=args.gpu,
+            context_parallel=args.cp,
+            algorithm=args.algo,
+            seq_len=args.seq_len,
+        )
+        print(json.dumps(estimate_context_parallel(req), indent=2))
     elif args.command == "checkpoint":
         req = CheckpointRequest(
             model_params_billions=args.params_b,
