@@ -4,7 +4,10 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 
 ## Features
 
-- Simulate ring and recursive-halving/doubling AllReduce across configurable GPU topologies.
+- Simulate ring, recursive-halving/doubling, and topology-aware hierarchical AllReduce, with automatic algorithm selection.
+- Benchmark GEMM variants and fused RMSNorm, softmax, and AdamW kernels, verified against FP64 references.
+- Search DP × TP × PP layouts and sharding strategies for the fastest training configuration that fits in memory.
+- Estimate LLM serving latency, throughput, and cost from a roofline model with grouped-query KV cache.
 - Estimate sharded training memory, communication time, pipeline bubbles, and roofline performance.
 - Run a real multi-process PyTorch DDP micro-Transformer with Gloo or NCCL and export Chrome trace JSON.
 - Explore simulation results and traces in the web observatory.
@@ -29,7 +32,7 @@ npm ci
 npm run dev
 ```
 
-The CLI also supports `firefly collective`, `firefly simulate`, and `firefly ddp`. Use `firefly --help` for options.
+The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly infer`, and `firefly ddp`. Use `firefly --help` for options.
 
 ## Build and test
 

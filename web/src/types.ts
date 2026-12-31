@@ -167,3 +167,102 @@ export interface DistRunResult {
   step_metrics: DistStepSummary[];
   trace_events: TraceEvent[];
 }
+
+export interface ClusterConfig {
+  gpu_sku: string;
+  gpus_per_node: number;
+  intra_node_link: string;
+  inter_node_link: string;
+}
+
+export interface ModelPreset {
+  id: string;
+  label: string;
+  params_b: number;
+  layers: number;
+  hidden: number;
+  heads: number;
+  kv_heads: number;
+}
+
+export interface PlanCandidate {
+  dp_size: number;
+  tp_size: number;
+  pp_size: number;
+  strategy: "DDP" | "ZeRO1" | "ZeRO2" | "ZeRO3_FSDP";
+  strategy_label: string;
+  micro_batch_size: number;
+  num_micro_batches: number;
+  activation_checkpointing: boolean;
+  memory_gb: number;
+  mfu_percent: number;
+  tokens_per_second: number;
+  step_time_ms: number;
+  exposed_comm_ms: number;
+  bubble_fraction: number;
+  usd_per_billion_tokens: number;
+}
+
+export interface PlanResult {
+  num_gpus: number;
+  gpu_name: string;
+  memory_budget_gb: number;
+  usd_per_gpu_hour: number;
+  evaluated: number;
+  feasible: number;
+  min_memory_gb: number | null;
+  search_ms: number;
+  best: PlanCandidate | null;
+  projection: { train_hours: number; gpu_hours: number; cost_usd: number } | null;
+  candidates: PlanCandidate[];
+}
+
+export interface InferencePoint {
+  batch_size: number;
+  fits: boolean;
+  ttft_ms: number;
+  tpot_ms: number;
+  e2e_latency_s: number;
+  tokens_per_second: number;
+  tokens_per_second_per_user: number;
+  kv_cache_gb_per_gpu: number;
+  decode_intensity: number;
+  usd_per_million_tokens: number;
+  meets_slo: boolean;
+}
+
+export interface InferenceResult {
+  gpu_name: string;
+  tp_size: number;
+  weights_gb_per_gpu: number;
+  overhead_gb_per_gpu: number;
+  capacity_gb_per_gpu: number;
+  kv_budget_gb_per_gpu: number;
+  kv_bytes_per_token: number;
+  max_batch_size: number;
+  ridge_point: number;
+  decode_regime: string;
+  current: InferencePoint;
+  recommended: InferencePoint | null;
+  sweep: InferencePoint[];
+}
+
+export interface KernelResult {
+  id: string;
+  name: string;
+  technique: string;
+  device: string;
+  shape: string;
+  time_ms: number;
+  gflops: number;
+  bandwidth_gbps: number;
+  arithmetic_intensity: number;
+  max_abs_error: number;
+  verified: boolean;
+}
+
+export interface KernelSuiteResult {
+  device: string;
+  device_name: string;
+  results: KernelResult[];
+}
