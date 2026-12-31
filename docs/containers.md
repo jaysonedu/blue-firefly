@@ -10,6 +10,6 @@ Open `http://127.0.0.1:8080`. The container uses CPU PyTorch so it runs on a wor
 
 The API listens on `0.0.0.0:8080` inside the container. `web/dist` is copied into the image so FastAPI can mount the observatory at `/`. Prometheus scrapes `GET /metrics` for process liveness and per-path request counters.
 
-The image runs as the unprivileged `firefly` user and declares a Docker `HEALTHCHECK` against `/api/ready`. Compose restarts the service unless it is stopped and uses the same readiness probe.
+The image runs as the unprivileged `firefly` user and declares a Docker `HEALTHCHECK` against `/api/ready`. Compose restarts the service unless it is stopped and uses the same readiness probe. On SIGTERM the process drains in-flight requests for up to 15 seconds.
 
 CI builds the image on every pull request and checks `/api/health`, `/api/ready`, `/metrics`, the observatory HTML, and the container health status.

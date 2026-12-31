@@ -14,3 +14,5 @@ firefly serve --host 0.0.0.0 --port 8080
 `FIREFLY_RATE_LIMIT_PER_MIN` defaults to `0` (disabled). A positive value caps non-probe requests per client IP and returns 429 with `Retry-After: 60`. `FIREFLY_MAX_BODY_BYTES` defaults to 1,000,000 and returns 413 for larger `Content-Length` values.
 
 `FIREFLY_LOG_FORMAT=json` emits one JSON object per log line. `FIREFLY_LOG_LEVEL` defaults to `INFO`. `FIREFLY_REQUEST_TIMEOUT_S` defaults to `0` (disabled); a positive value returns 504 when a non-probe request exceeds the budget.
+
+`firefly serve` logs startup and shutdown and gives in-flight requests 15 seconds to finish after SIGTERM. That is the drain window a container orchestrator should allow before SIGKILL.
