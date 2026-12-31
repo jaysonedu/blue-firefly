@@ -217,8 +217,15 @@ TrainingStepSimulation MemoryAndTrainingModel::simulate_training_step(
 
     const int pp = std::max(1, cfg.pp_size);
     const int m = std::max(1, cfg.num_micro_batches);
+    // Interleaved 1F1B splits each physical stage into virtual chunks, so each
+    // scheduled op is 1/v of the stage compute. Total work per GPU stays the same.
+    const int virtual_chunks = cfg.pipeline_schedule == PipelineSchedule::Interleaved1F1B
+        ? std::max(1, cfg.virtual_pipeline_stages)
+        : 1;
     const auto pipeline = schedule_pipeline(
-        cfg.pipeline_schedule, pp, m, cfg.virtual_pipeline_stages, stage_fwd_us, stage_bwd_us);
+        cfg.pipeline_schedule, pp, m, cfg.virtual_pipeline_stages,
+        stage_fwd_us / static_cast<double>(virtual_chunks),
+        stage_bwd_us / static_cast<double>(virtual_chunks));
     const double max_stage_end_us = pipeline.makespan_us;
     double total_compute_active_us = 0.0;
     for (const auto& op : pipeline.ops) {
