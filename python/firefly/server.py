@@ -94,12 +94,36 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     request_counts: Counter[tuple[str, str, int]] = Counter()
     latency_sum: dict[str, float] = defaultdict(float)
     latency_count: dict[str, int] = defaultdict(int)
+    rate_limit = int(os.environ.get("FIREFLY_RATE_LIMIT_PER_MIN", "0") or 0)
+    max_body_bytes = int(os.environ.get("FIREFLY_MAX_BODY_BYTES", "1000000") or 1000000)
+    rate_windows: dict[str, list[float]] = defaultdict(list)
+    probe_paths = {"/api/health", "/api/ready", "/metrics"}
 
     @app.middleware("http")
     async def observe_requests(request: Request, call_next):
         request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
         request.state.request_id = request_id
         started = time.perf_counter()
+        content_length = request.headers.get("content-length")
+        if content_length and content_length.isdigit() and int(content_length) > max_body_bytes:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "request body too large", "request_id": request_id},
+                headers={"X-Request-ID": request_id},
+            )
+        if rate_limit > 0 and request.url.path not in probe_paths:
+            client = request.client.host if request.client else "unknown"
+            now = time.time()
+            window = [stamp for stamp in rate_windows[client] if now - stamp < 60.0]
+            if len(window) >= rate_limit:
+                rate_windows[client] = window
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "rate limit exceeded", "request_id": request_id},
+                    headers={"X-Request-ID": request_id, "Retry-After": "60"},
+                )
+            window.append(now)
+            rate_windows[client] = window
         response = await call_next(request)
         elapsed = time.perf_counter() - started
         path = request.url.path
