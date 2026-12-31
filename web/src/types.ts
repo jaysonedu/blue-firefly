@@ -249,6 +249,13 @@ export interface InferenceResult {
   batch_efficiency: number;
   speculative_tokens: number;
   speculative_speedup: number;
+  prefix_cache_hit_rate: number;
+  cached_prompt_tokens: number;
+  uncached_prompt_tokens: number;
+  disaggregated: boolean;
+  prefill_gpus: number;
+  decode_gpus: number;
+  billed_gpus: number;
   ridge_point: number;
   decode_regime: string;
   current: InferencePoint;
