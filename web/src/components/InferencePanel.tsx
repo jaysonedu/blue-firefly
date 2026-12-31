@@ -235,6 +235,7 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
                 <dt>Speculative speedup</dt><dd className="mono">{fmt(data.speculative_speedup, 2)}×</dd>
                 <dt>Uncached prompt tokens</dt><dd className="mono">{fmt(data.uncached_prompt_tokens)}</dd>
                 <dt>Billed GPUs</dt><dd className="mono">{data.disaggregated ? `${data.prefill_gpus} prefill + ${data.decode_gpus} decode` : data.tp_size}</dd>
+                <dt>KV transfer</dt><dd className="mono">{data.disaggregated ? `${fmt(cur.kv_transfer_ms, 1)} ms · ${fmt(data.kv_transfer_tokens)} tok` : "colocated"}</dd>
                 <dt>Decode arithmetic intensity</dt><dd className="mono">{fmt(cur.decode_intensity, 1)} FLOP/B</dd>
                 <dt>Hardware ridge point</dt><dd className="mono">{fmt(data.ridge_point)} FLOP/B</dd>
                 <dt>Best batch within SLO</dt>
