@@ -24,6 +24,7 @@ interface OpsSnapshot {
   torch_cuda_available: boolean;
   torch_version?: string;
   version: string;
+  uptime_seconds: number;
   requests: OpsRequestRow[];
   latency: OpsLatencyRow[];
 }
@@ -68,7 +69,7 @@ export const OpsPanel: React.FC = () => {
         <ErrorNote message={error} />
         {data && (
           <div className="kpi-grid">
-            <Kpi label="Health" value={data.health.toUpperCase()} sub={`service firefly ${data.version}`} color="var(--emerald)" />
+            <Kpi label="Health" value={data.health.toUpperCase()} sub={`firefly ${data.version} · up ${fmt(data.uptime_seconds, 0)}s`} color="var(--emerald)" />
             <Kpi
               label="Ready"
               value={data.status === "ready" ? "READY" : "NOT READY"}
