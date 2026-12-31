@@ -16,6 +16,7 @@ import { getJson, postJson } from "./api";
 import { DistRunnerPanel, type DistOptions } from "./components/DistRunnerPanel";
 import { InferencePanel } from "./components/InferencePanel";
 import { KernelLabPanel } from "./components/KernelLabPanel";
+import { MoePanel } from "./components/MoePanel";
 import { MemoryBreakdownView } from "./components/MemoryBreakdown";
 import { PlannerPanel } from "./components/PlannerPanel";
 import { ScalingRoofline } from "./components/ScalingRoofline";
@@ -34,7 +35,7 @@ import type {
   TrainingSimResult,
 } from "./types";
 
-type TabId = "collectives" | "parallelism" | "planner" | "inference" | "kernels" | "pytorch_ddp";
+type TabId = "collectives" | "parallelism" | "planner" | "moe" | "inference" | "kernels" | "pytorch_ddp";
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>("collectives");
@@ -509,6 +510,9 @@ export const App: React.FC = () => {
             <button className={`tab-btn ${activeTab === "planner" ? "active" : ""}`} onClick={() => setActiveTab("planner")}>
               <Sparkles size={15} /> Planner
             </button>
+            <button className={`tab-btn ${activeTab === "moe" ? "active" : ""}`} onClick={() => setActiveTab("moe")}>
+              <Network size={15} /> MoE
+            </button>
             <button className={`tab-btn ${activeTab === "inference" ? "active" : ""}`} onClick={() => setActiveTab("inference")}>
               <Gauge size={15} /> Inference
             </button>
@@ -631,6 +635,7 @@ export const App: React.FC = () => {
         )}
 
         {activeTab === "planner" && <PlannerPanel cluster={cluster} onApply={inspectPlan} />}
+        {activeTab === "moe" && <MoePanel cluster={cluster} />}
         {activeTab === "inference" && <InferencePanel cluster={cluster} />}
         {activeTab === "kernels" && <KernelLabPanel />}
 

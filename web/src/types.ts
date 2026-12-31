@@ -250,6 +250,26 @@ export interface InferenceResult {
   sweep: InferencePoint[];
 }
 
+export interface MoeResult {
+  gpu_name: string;
+  experts_per_rank: number;
+  expert_params_billions: number;
+  active_params_billions: number;
+  expert_weights_gb: number;
+  dispatch_bytes: number;
+  alltoall_time_us: number;
+  expert_compute_us: number;
+  step_comm_us: number;
+  step_compute_us: number;
+  tokens_per_expert: number;
+  capacity_tokens: number;
+  capacity_factor: number;
+  fits_capacity: boolean;
+  bottleneck: string;
+  fits_in_vram: boolean;
+  vram_gb: number;
+}
+
 export interface KernelResult {
   id: string;
   name: string;
