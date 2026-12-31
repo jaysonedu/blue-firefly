@@ -521,6 +521,10 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         except json.JSONDecodeError as exc:
             await websocket.send_json({"type": "error", "detail": str(exc)})
 
+    @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
+    def unknown_api(path: str) -> None:
+        raise HTTPException(status_code=404, detail="not found")
+
     candidates = []
     if web_dist_dir is not None:
         candidates.append(web_dist_dir)
