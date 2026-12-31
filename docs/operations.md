@@ -1,6 +1,6 @@
 # Operations
 
-The API separates liveness from readiness. `GET /api/health` returns immediately. `GET /api/ready` returns 503 until the C++ core is loaded, which is the signal a container orchestrator should use before sending traffic.
+The API separates liveness from readiness. `GET /api/health` returns immediately. `GET /api/ready` returns 503 until the C++ core is loaded, which is the signal a container orchestrator should use before sending traffic. `GET /api/ops` returns a JSON snapshot of health, readiness, request counters, and mean latency by path. The observatory Ops tab polls that snapshot.
 
 Every HTTP response carries `X-Request-ID`. Clients may supply the header; otherwise Firefly generates one. Unhandled errors return JSON with the same request id.
 
