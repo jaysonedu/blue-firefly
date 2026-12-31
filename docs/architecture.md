@@ -8,8 +8,9 @@ Firefly is a **hybrid C++20/CUDA distributed systems engine, PyTorch training or
 flowchart LR
     subgraph Engine["C++20 / CUDA Core (cpp/)"]
         TOP["Topology Graph\n(NVLink / PCIe / RoCE)"]
-        COL["Collectives Engine\n(Ring & Tree AllReduce,\nReduceScatter, AllGather)"]
+        COL["Collectives Engine\n(Ring, Tree, Hierarchical,\nAuto AllReduce)"]
         MEM["Memory & Roofline Model\n(DDP, ZeRO-1/2/3, FSDP, TP, PP)"]
+        KERN["Kernel Lab\n(GEMM, RMSNorm, Softmax, AdamW)"]
         PRF["Microsecond Trace Profiler\n(Chrome/Nsight Event Stream)"]
         CUDA["CUDA Backend\n(Optional nvcc / NCCL)"]
     end
@@ -17,6 +18,7 @@ flowchart LR
     subgraph Runtime["Python Orchestration (python/firefly/)"]
         PYB["pybind11 Zero-Copy Bridge\n(_firefly_core)"]
         TORCH["PyTorch Distributed Runner\n(Gloo CPU / NCCL GPU DDP)"]
+        PLAN["Planner & Inference Estimator\n(DP×TP×PP search, KV cache, SLO)"]
         API["FastAPI + WebSocket Server"]
     end
 
@@ -25,28 +27,34 @@ flowchart LR
         GANTT["Nsight-Style Timeline Trace"]
         VRAM["VRAM Sharding Breakdown"]
         ROOF["Roofline & Scaling Charts"]
+        VIEWS["Planner, Inference, Kernel Lab"]
     end
 
     TOP --> COL
     COL --> PRF
     MEM --> PRF
+    KERN --> PRF
     CUDA -.-> COL
+    CUDA -.-> KERN
     PRF --> PYB
     PYB --> API
     TORCH --> API
+    PLAN --> API
     API -->|WebSocket JSON Frames| ANIM
     API -->|Trace Events| GANTT
     API -->|Memory Snapshots| VRAM
     API -->|Metrics| ROOF
+    API -->|Plan / Estimate / Kernels| VIEWS
 ```
 
 ## Design Principles
 
 1. **Real Execution + Hardware-Calibrated Modeling**
-   - **Native C++20 Collectives**: Firefly actually executes multi-threaded Ring AllReduce, Recursive Halving-Doubling (Tree) AllReduce, ReduceScatter, and AllGather across simulated rank buffers with bit-level / floating-point accuracy verification against sequential reference reductions.
-   - **Real Multi-Process PyTorch DDP**: Spawns actual worker ranks using `torch.distributed` (`gloo` on CPU workstations, `nccl` on NVIDIA GPU clusters) training a micro-Transformer and capturing real gradient-sync, forward, backward, and optimizer step timings.
-   - **Hardware Topology & Roofline Simulator**: Models real GPU SKUs (H100 SXM5, A100 80GB, L40S, RTX 4090) and interconnects (NVLink 4.0, PCIe Gen5, InfiniBand NDR) to project bus bandwidth (`busbw`), algorithm bandwidth (`algbw`), and compute-vs-memory-bound regimes.
-   - **CUDA & NCCL Ready**: Ships real CUDA kernels (`cpp/src/cuda_kernels.cu`) for device-side ring reduction and GEMM roofline benchmarking when compiled with `-DFIREFLY_ENABLE_CUDA=ON`.
+   - **Native C++20 Collectives**: Firefly actually executes multi-threaded Ring AllReduce, Recursive Halving-Doubling (Tree) AllReduce, topology-aware Hierarchical AllReduce, ReduceScatter, and AllGather across simulated rank buffers with floating-point accuracy verification against sequential reference reductions. `Auto` selects the cheapest algorithm from the analytical cost model.
+   - **Real Multi-Process PyTorch DDP**: Spawns actual worker ranks using `torch.distributed` (`gloo` on CPU workstations, `nccl` on NVIDIA GPU clusters) training a micro-Transformer. Runs can enable gradient accumulation, BF16 gradient compression, ZeRO-1 optimizer sharding, and activation checkpointing while capturing gradient-sync, forward, backward, and optimizer timings.
+   - **Hardware Topology & Roofline Simulator**: Models GPU SKUs (H100, H200, B200, A100, L40S, RTX 4090) and interconnects (NVLink 4/5, PCIe Gen5, InfiniBand NDR/XDR) to project bus bandwidth (`busbw`), algorithm bandwidth (`algbw`), and compute-vs-memory-bound regimes.
+   - **Kernel Lab**: Benchmarks naive, tiled, and register-blocked GEMM plus fused RMSNorm, online softmax, and AdamW, then checks every result against an FP64 reference. CUDA kernels run when compiled with `-DFIREFLY_ENABLE_CUDA=ON`; otherwise the same suite runs on the CPU.
+   - **Capacity Planning**: Searches DP × TP × PP layouts, ZeRO/FSDP sharding, micro-batch size, and activation checkpointing, and estimates LLM serving latency, KV-cache memory, and cost against a latency SLO.
 
 2. **Zero-Overhead Telemetry Schema**
    - Every collective step and training iteration emits structured microsecond trace events (`rank`, `stream`, `phase`, `start_us`, `duration_us`, `bytes`, `src_rank`, `dst_rank`, `chunk_id`).
