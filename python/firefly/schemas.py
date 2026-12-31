@@ -197,6 +197,14 @@ class HsdpRequest(_ClusterRequest):
     memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
 
 
+class Fp8TrainingRequest(_ClusterRequest):
+    world_size: int = Field(default=8, ge=1, le=1024)
+    keep_bf16_master: bool = True
+    micro_batch_size: int = Field(default=1, ge=1, le=256)
+    seq_len: int = Field(default=4096, ge=16, le=131072)
+    memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
+
+
 class OffloadRequest(_ClusterRequest):
     world_size: int = Field(default=8, ge=1, le=1024)
     target: Literal["none", "cpu", "nvme"] = "cpu"
