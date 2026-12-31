@@ -93,6 +93,18 @@ def _with_security_headers(response: Response, request_id: str) -> Response:
     return response
 
 
+def _with_cache_headers(response: Response, path: str) -> Response:
+    if response.status_code != 200:
+        return response
+    if path.startswith("/assets/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path in {"/", "/index.html"}:
+        response.headers["Cache-Control"] = "no-cache"
+    elif path in {"/favicon.ico", "/favicon.svg"}:
+        response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 def _cors_origins() -> list[str]:
     raw = os.environ.get("FIREFLY_CORS_ORIGINS", "*").strip()
     if raw == "*":
@@ -186,6 +198,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         latency_sum[path] += elapsed
         latency_count[path] += 1
         _with_security_headers(response, request_id)
+        _with_cache_headers(response, path)
         logger.info(
             "request method=%s path=%s status=%s duration_ms=%.2f request_id=%s",
             request.method,
