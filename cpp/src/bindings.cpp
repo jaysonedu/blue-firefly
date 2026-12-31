@@ -4,6 +4,7 @@
 #include "firefly/collectives.hpp"
 #include "firefly/cuda_backend.cuh"
 #include "firefly/memory_model.hpp"
+#include "firefly/moe.hpp"
 #include "firefly/pipeline.hpp"
 #include "firefly/profiler.hpp"
 #include "firefly/topology.hpp"
@@ -261,6 +262,40 @@ PYBIND11_MODULE(_firefly_core, m) {
     m.def("probe_cuda_devices", &firefly::cuda::probe_devices);
     m.def("run_cuda_ring_reduce_benchmark", &firefly::cuda::run_cuda_ring_reduce_benchmark);
     m.def("run_cuda_roofline_gemm_benchmark", &firefly::cuda::run_cuda_roofline_gemm_benchmark);
+
+    py::class_<firefly::MoeConfig>(m, "MoeConfig")
+        .def(py::init<>())
+        .def_readwrite("num_experts", &firefly::MoeConfig::num_experts)
+        .def_readwrite("top_k", &firefly::MoeConfig::top_k)
+        .def_readwrite("expert_parallel", &firefly::MoeConfig::expert_parallel)
+        .def_readwrite("num_layers", &firefly::MoeConfig::num_layers)
+        .def_readwrite("hidden_dim", &firefly::MoeConfig::hidden_dim)
+        .def_readwrite("expert_ffn_dim", &firefly::MoeConfig::expert_ffn_dim)
+        .def_readwrite("micro_batch_size", &firefly::MoeConfig::micro_batch_size)
+        .def_readwrite("seq_len", &firefly::MoeConfig::seq_len)
+        .def_readwrite("mixed_precision_bf16", &firefly::MoeConfig::mixed_precision_bf16)
+        .def_readwrite("capacity_factor", &firefly::MoeConfig::capacity_factor);
+
+    py::class_<firefly::MoeEstimate>(m, "MoeEstimate")
+        .def_readonly("experts_per_rank", &firefly::MoeEstimate::experts_per_rank)
+        .def_readonly("expert_params_billions", &firefly::MoeEstimate::expert_params_billions)
+        .def_readonly("active_params_billions", &firefly::MoeEstimate::active_params_billions)
+        .def_readonly("expert_weights_gb", &firefly::MoeEstimate::expert_weights_gb)
+        .def_readonly("dispatch_bytes", &firefly::MoeEstimate::dispatch_bytes)
+        .def_readonly("alltoall_time_us", &firefly::MoeEstimate::alltoall_time_us)
+        .def_readonly("expert_compute_us", &firefly::MoeEstimate::expert_compute_us)
+        .def_readonly("step_comm_us", &firefly::MoeEstimate::step_comm_us)
+        .def_readonly("step_compute_us", &firefly::MoeEstimate::step_compute_us)
+        .def_readonly("tokens_per_expert", &firefly::MoeEstimate::tokens_per_expert)
+        .def_readonly("capacity_tokens", &firefly::MoeEstimate::capacity_tokens)
+        .def_readonly("imbalance", &firefly::MoeEstimate::imbalance)
+        .def_readonly("fits_capacity", &firefly::MoeEstimate::fits_capacity)
+        .def_readonly("bottleneck", &firefly::MoeEstimate::bottleneck);
+
+    m.def(
+        "estimate_moe",
+        &firefly::estimate_moe,
+        py::call_guard<py::gil_scoped_release>());
 
     bind_kernel_lab(m);
 }
