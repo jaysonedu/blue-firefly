@@ -55,6 +55,16 @@ def test_request_id_is_echoed() -> None:
     assert resp.headers["X-Request-ID"] == "resume-bench-1"
 
 
+def test_gzip_compresses_large_responses() -> None:
+    large = client.get("/api/capabilities", headers={"Accept-Encoding": "gzip"})
+    assert large.status_code == 200
+    assert large.headers.get("content-encoding") == "gzip"
+    assert large.json()["cpp_core_loaded"] is True
+    plain = client.get("/api/capabilities", headers={"Accept-Encoding": "identity"})
+    assert plain.status_code == 200
+    assert plain.headers.get("content-encoding") != "gzip"
+
+
 def test_unknown_api_returns_json_404(tmp_path) -> None:
     dist = tmp_path / "dist"
     dist.mkdir()
