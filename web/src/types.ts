@@ -309,6 +309,29 @@ export interface CheckpointResult {
   sharded: boolean;
 }
 
+export interface SequenceParallelResult {
+  gpu_name: string;
+  tensor_parallel: number;
+  sequence_parallel: boolean;
+  seq_len: number;
+  local_seq: number;
+  collectives_per_layer: number;
+  comm_bytes: number;
+  link_bandwidth_gbps: number;
+  link_latency_us: number;
+  step_compute_us: number;
+  step_comm_us: number;
+  overlapped_step_us: number;
+  serialized_step_us: number;
+  activation_gb: number;
+  baseline_activation_gb: number;
+  activation_savings: number;
+  fits_in_vram: boolean;
+  vram_gb: number;
+  bottleneck: string;
+  overlap_efficiency: number;
+}
+
 export interface ContextParallelResult {
   gpu_name: string;
   algorithm: string;
