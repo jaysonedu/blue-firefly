@@ -15,6 +15,7 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 - Estimate AdamW checkpoint size, sharded save time, and async-write stall.
 - Estimate LoRA and QLoRA training memory against a full fine-tune.
 - Estimate CPU and NVMe offload memory savings and transfer time.
+- Estimate hybrid sharded data parallel layouts that FSDP inside a replica group and AllReduce across groups.
 - Estimate sharded training memory, communication time, pipeline bubbles, and roofline performance.
 - Run a real multi-process PyTorch DDP or FSDP micro-Transformer with Gloo or NCCL and export Chrome trace JSON.
 - Explore simulation results and traces in the web observatory.
@@ -41,7 +42,7 @@ npm ci
 npm run dev
 ```
 
-The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly context-parallel`, `firefly sequence-parallel`, `firefly infer`, `firefly lora`, `firefly offload`, `firefly checkpoint`, `firefly ddp`, and `firefly bench`. Use `firefly --help` for options.
+The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly context-parallel`, `firefly sequence-parallel`, `firefly infer`, `firefly lora`, `firefly hsdp`, `firefly offload`, `firefly checkpoint`, `firefly ddp`, and `firefly bench`. Use `firefly --help` for options.
 
 Measured host numbers, including resume-ready figures, are in [docs/benchmarks.md](docs/benchmarks.md) and [docs/resume.md](docs/resume.md).
 
@@ -72,6 +73,7 @@ See [docs/architecture.md](docs/architecture.md) for the system design and [CONT
 - [Kernel lab](docs/kernels.md)
 - [LoRA and QLoRA](docs/lora.md)
 - [CPU and NVMe offload](docs/offload.md)
+- [Hybrid sharded data parallel](docs/hsdp.md)
 - [Checkpoint I/O](docs/checkpoint.md)
 - [Containers](docs/containers.md)
 - [Metrics](docs/metrics.md)
