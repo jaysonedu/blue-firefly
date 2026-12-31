@@ -15,7 +15,6 @@ from .inference import estimate_inference
 from .sequence_parallel import estimate_sequence_parallel
 from .lora import estimate_lora
 from .moe import estimate_expert_parallel
-from .benchmarks import run_benchmarks
 from .offload import estimate_offload
 from .planner import MODEL_PRESETS, plan_parallelism
 from .schemas import (
@@ -157,6 +156,8 @@ def main() -> None:
     if args.command == "serve":
         uvicorn.run("firefly.server:app", host=args.host, port=args.port, reload=False)
     elif args.command == "bench":
+        from .benchmarks import run_benchmarks
+
         res = run_benchmarks(quick=args.quick)
         payload = json.dumps(res, indent=2)
         if args.out:
