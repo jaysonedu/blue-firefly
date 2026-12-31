@@ -12,6 +12,6 @@ def test_quick_benchmarks_record_verified_measurements() -> None:
     assert report["kernels"]["device"] == "cpu"
     assert any(k["id"] == "gemm_blocked" and k["verified"] for k in report["kernels"]["kernels"])
     strategies = {row["strategy"] for row in report["distributed"]}
-    assert strategies == {"ddp", "fsdp"}
+    assert strategies == {"ddp", "zero2", "fsdp"}
     assert all(row["avg_step_time_us"] > 0.0 for row in report["distributed"])
     assert all(row["status"] == 200 for row in report["api"]["endpoints"])
