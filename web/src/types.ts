@@ -243,6 +243,12 @@ export interface InferenceResult {
   kv_budget_gb_per_gpu: number;
   kv_bytes_per_token: number;
   max_batch_size: number;
+  kv_allocator: string;
+  reserved_tokens: number;
+  continuous_batching: boolean;
+  batch_efficiency: number;
+  speculative_tokens: number;
+  speculative_speedup: number;
   ridge_point: number;
   decode_regime: string;
   current: InferencePoint;

@@ -17,6 +17,29 @@ FP8_NATIVE = {"H100_SXM5_80GB", "H200_SXM_141GB", "B200_180GB", "L40S_48GB"}
 COMPUTE_EFFICIENCY = 0.60
 MEMORY_EFFICIENCY = 0.75
 RUNTIME_OVERHEAD_GB = 1.5  # CUDA context, activations, and workspace per GPU
+STATIC_BATCH_EFFICIENCY = 1.0
+CONTINUOUS_BATCH_EFFICIENCY = 1.28
+
+
+def _reserved_tokens(req: InferenceRequest, seq_total: int) -> int:
+    if req.kv_allocator == "paged":
+        pages = (seq_total + req.page_size - 1) // req.page_size
+        return pages * req.page_size
+    return max(seq_total, req.max_seq_len)
+
+
+def _speculative_speedup(req: InferenceRequest) -> float:
+    k = req.speculative_tokens
+    if k <= 0:
+        return 1.0
+    accept = req.draft_acceptance
+    if accept >= 1.0:
+        accepted = float(k)
+    else:
+        accepted = accept * (1.0 - accept**k) / (1.0 - accept)
+    tokens = 1.0 + accepted
+    cost = 1.0 + k * req.draft_cost_ratio
+    return tokens / cost
 
 
 def _allreduce_s(nbytes: float, tp: int, bw_gbps: float, lat_us: float) -> float:
@@ -45,7 +68,8 @@ def estimate_inference(req: InferenceRequest) -> dict[str, Any]:
     capacity_gpu = gpu.vram_gb * 1e9 * req.memory_fraction
     kv_budget_gpu = max(0.0, capacity_gpu - weights_gpu - RUNTIME_OVERHEAD_GB * 1e9)
     seq_total = req.prompt_tokens + req.output_tokens
-    max_batch = int(kv_budget_gpu // (kv_per_token_gpu * seq_total))
+    reserved_tokens = _reserved_tokens(req, seq_total)
+    max_batch = int(kv_budget_gpu // (kv_per_token_gpu * reserved_tokens))
 
     peak = gpu.fp16_tflops * 1e12 * tp
     if req.weight_dtype == "fp8" and req.gpu_sku in FP8_NATIVE:
@@ -73,11 +97,15 @@ def estimate_inference(req: InferenceRequest) -> dict[str, Any]:
         comm = collectives * _allreduce_s(batch * act_per_token, tp, link.bandwidth_gbps, link.latency_us)
         return max(flops / compute, mem / bandwidth) + comm, flops / mem
 
+    spec_speedup = _speculative_speedup(req)
+    batch_efficiency = CONTINUOUS_BATCH_EFFICIENCY if req.continuous_batching else STATIC_BATCH_EFFICIENCY
+
     def point(batch: int) -> dict[str, Any]:
         ttft = prefill_s(batch)
         tpot, intensity = decode_s(batch)
+        tpot = tpot / spec_speedup
         e2e = ttft + tpot * req.output_tokens
-        tps = batch * req.output_tokens / e2e
+        tps = batch * req.output_tokens / e2e * batch_efficiency
         return {
             "batch_size": batch,
             "fits": batch <= max_batch,
@@ -115,6 +143,12 @@ def estimate_inference(req: InferenceRequest) -> dict[str, Any]:
         "kv_budget_gb_per_gpu": kv_budget_gpu / 1e9,
         "kv_bytes_per_token": kv_per_token,
         "max_batch_size": max_batch,
+        "kv_allocator": req.kv_allocator,
+        "reserved_tokens": reserved_tokens,
+        "continuous_batching": req.continuous_batching,
+        "batch_efficiency": batch_efficiency,
+        "speculative_tokens": req.speculative_tokens,
+        "speculative_speedup": spec_speedup,
         "ridge_point": ridge,
         "decode_regime": "compute_bound" if current["decode_intensity"] >= ridge else "memory_bound",
         "current": current,

@@ -89,6 +89,9 @@ def main() -> None:
     inf_p.add_argument("--tp", type=int, default=4)
     inf_p.add_argument("--dtype", default="bf16", choices=["bf16", "fp8", "int4"])
     inf_p.add_argument("--batch", type=int, default=32)
+    inf_p.add_argument("--paged-kv", action="store_true")
+    inf_p.add_argument("--continuous-batching", action="store_true")
+    inf_p.add_argument("--speculative-tokens", type=int, default=0)
 
     moe_p = sub.add_parser("moe", help="Estimate expert-parallel MoE AllToAll and expert memory")
     moe_p.add_argument("--experts", type=int, default=8)
@@ -140,6 +143,9 @@ def main() -> None:
             weight_dtype=args.dtype,
             batch_size=args.batch,
             num_kv_heads=MODEL_PRESETS[args.model].kv_heads,
+            kv_allocator="paged" if args.paged_kv else "contiguous",
+            continuous_batching=args.continuous_batching,
+            speculative_tokens=args.speculative_tokens,
             **_model_fields(args.model),
         )
         print(json.dumps(estimate_inference(req), indent=2))

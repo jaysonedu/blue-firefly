@@ -69,6 +69,9 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
   const [prompt, setPrompt] = useState(2048);
   const [output, setOutput] = useState(512);
   const [slo, setSlo] = useState(50);
+  const [allocator, setAllocator] = useState<"contiguous" | "paged">("paged");
+  const [continuous, setContinuous] = useState(true);
+  const [specTokens, setSpecTokens] = useState(4);
   const model = models.find((m) => m.id === modelId);
 
   const { data, error } = usePost<InferenceResult>("/api/inference/estimate", {
@@ -80,6 +83,9 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
     prompt_tokens: prompt,
     output_tokens: output,
     tpot_slo_ms: slo,
+    kv_allocator: allocator,
+    continuous_batching: continuous,
+    speculative_tokens: specTokens,
     ...(model && {
       model_params_billions: model.params_b,
       num_layers: model.layers,
@@ -142,6 +148,21 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
           <Field label="Latency SLO" value={`${slo} ms`}>
             <input type="range" min={10} max={200} step={5} value={slo} onChange={(e) => setSlo(Number(e.target.value))} />
           </Field>
+          <Field label="KV Allocator">
+            <select value={allocator} onChange={(e) => setAllocator(e.target.value as typeof allocator)}>
+              <option value="contiguous">Contiguous reservation</option>
+              <option value="paged">Paged blocks</option>
+            </select>
+          </Field>
+          <Field label="Scheduler">
+            <select value={continuous ? "continuous" : "static"} onChange={(e) => setContinuous(e.target.value === "continuous")}>
+              <option value="static">Static batching</option>
+              <option value="continuous">Continuous batching</option>
+            </select>
+          </Field>
+          <Field label="Speculative Tokens" value={specTokens}>
+            <input type="range" min={0} max={8} value={specTokens} onChange={(e) => setSpecTokens(Number(e.target.value))} />
+          </Field>
         </div>
       </Card>
 
@@ -178,6 +199,9 @@ export const InferencePanel: React.FC<{ cluster: ClusterConfig }> = ({ cluster }
               </div>
               <dl className="stat-list">
                 <dt>Max batch by memory</dt><dd className="mono">{fmt(data.max_batch_size)}</dd>
+                <dt>Reserved KV tokens</dt><dd className="mono">{fmt(data.reserved_tokens)}</dd>
+                <dt>Batch efficiency</dt><dd className="mono">{fmt(data.batch_efficiency * 100, 0)}%</dd>
+                <dt>Speculative speedup</dt><dd className="mono">{fmt(data.speculative_speedup, 2)}×</dd>
                 <dt>Decode arithmetic intensity</dt><dd className="mono">{fmt(cur.decode_intensity, 1)} FLOP/B</dd>
                 <dt>Hardware ridge point</dt><dd className="mono">{fmt(data.ridge_point)} FLOP/B</dd>
                 <dt>Best batch within SLO</dt>
