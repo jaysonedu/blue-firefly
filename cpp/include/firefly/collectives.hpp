@@ -16,6 +16,13 @@ enum class CollectiveAlgo {
     Auto // Resolve to the cheapest modeled algorithm for the topology and size
 };
 
+enum class CollectiveOp {
+    AllReduce,
+    AllGather,
+    ReduceScatter,
+    AllToAll
+};
+
 struct CollectivePacket {
     int round = 0;
     std::string phase; // "reduce_scatter" or "all_gather"
@@ -30,6 +37,7 @@ struct CollectivePacket {
 };
 
 struct CollectiveRunResult {
+    std::string op = "AllReduce";
     std::string algorithm;
     int world_size = 0;
     std::size_t tensor_elements = 0;
@@ -62,6 +70,8 @@ class CollectiveEngine {
 public:
     static CollectiveAlgo parse_algo(const std::string& name);
     static std::string algo_name(CollectiveAlgo algo);
+    static CollectiveOp parse_op(const std::string& name);
+    static std::string op_name(CollectiveOp op);
 
     /// Executes real multi-threaded collective reduction over float32 rank buffers,
     /// verifies numerical accuracy against an independent FP64 reference sum, and
@@ -70,6 +80,16 @@ public:
         int world_size,
         std::size_t num_elements,
         CollectiveAlgo algo,
+        const ClusterTopology& topology);
+
+    /// Executes a ring AllGather, ReduceScatter, or AllToAll over float32 rank
+    /// buffers and verifies the result against an independent reference.
+    /// `num_elements` is the full tensor size for AllGather/ReduceScatter and the
+    /// per-rank buffer size for AllToAll.
+    static CollectiveRunResult run_collective_op(
+        CollectiveOp op,
+        int world_size,
+        std::size_t num_elements,
         const ClusterTopology& topology);
 
     /// Analytical + trace-calibrated sweep across tensor sizes to expose the

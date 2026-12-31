@@ -120,6 +120,7 @@ CollectiveRunResult CollectiveEngine::run_allreduce(
         throw std::invalid_argument("HierarchicalAllReduce requires world_size to be a multiple of gpus_per_node");
     }
     CollectiveRunResult result;
+    result.op = "AllReduce";
     result.algorithm = algo_name(algo);
     result.world_size = world_size;
     result.tensor_elements = num_elements;
