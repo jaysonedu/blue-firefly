@@ -48,3 +48,25 @@ def test_gradient_accumulation_and_bf16_compression(tmp_path: Path) -> None:
     assert bf16["step_metrics"][0]["tokens_per_second"] > 0
     forwards = [e for e in bf16["trace_events"] if e["category"] == "forward" and e["rank"] == 0]
     assert len(forwards) == 4
+
+
+def test_real_gloo_fsdp_two_ranks() -> None:
+    cfg = DistRunConfig(
+        world_size=2,
+        backend="gloo",
+        model_dim=64,
+        layers=2,
+        num_heads=4,
+        seq_len=16,
+        batch_size=4,
+        steps=2,
+        strategy="fsdp",
+    )
+    summary = run_distributed_ddp(cfg)
+    assert summary["strategy"] == "fsdp"
+    assert summary["comm_fused"] is True
+    assert summary["shard_param_count"] < summary["param_count"]
+    assert summary["avg_step_time_us"] > 0.0
+    assert summary["total_comm_bytes"] > 0
+    categories = {ev["category"] for ev in summary["trace_events"]}
+    assert {"forward", "backward", "allgather", "reducescatter", "optimizer"}.issubset(categories)

@@ -167,6 +167,9 @@ export interface DistRunResult {
   avg_comm_time_us: number;
   avg_tokens_per_second: number;
   total_comm_bytes: number;
+  strategy?: string;
+  shard_param_count?: number;
+  comm_fused?: boolean;
   step_metrics: DistStepSummary[];
   trace_events: TraceEvent[];
 }

@@ -86,6 +86,7 @@ export const App: React.FC = () => {
     comm_dtype: "fp32",
     zero1: false,
     activation_checkpointing: false,
+    strategy: "ddp",
   });
   const [distDModel, setDistDModel] = useState(128);
   const [distData, setDistData] = useState<DistRunResult | null>(null);
