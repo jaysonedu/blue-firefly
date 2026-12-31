@@ -109,6 +109,14 @@ jobs:
           curl -fsS http://127.0.0.1:8080/api/ready | grep -q '"status":"ready"'
           curl -fsS http://127.0.0.1:8080/metrics | grep -q 'firefly_up 1'
           curl -fsS http://127.0.0.1:8080/ | grep -qi '<!doctype html>'
+          for i in $(seq 1 20); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' firefly)
+            if [ "$status" = "healthy" ]; then
+              break
+            fi
+            sleep 3
+          done
+          test "$(docker inspect --format '{{.State.Health.Status}}' firefly)" = "healthy"
       - name: Container logs
         if: failure()
         run: docker logs firefly

@@ -18,7 +18,13 @@ COPY python ./python
 COPY CMakeLists.txt ./
 COPY --from=web /src/web/dist ./web/dist
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
-    && pip install --no-cache-dir .
+    && pip install --no-cache-dir . \
+    && useradd --create-home --uid 10001 firefly \
+    && chown -R firefly:firefly /app
 ENV PYTHONUNBUFFERED=1
+ENV FIREFLY_LOG_FORMAT=json
+USER firefly
 EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=3s --start-period=25s --retries=5 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/ready')"
 CMD ["firefly", "serve", "--host", "0.0.0.0", "--port", "8080"]
