@@ -96,6 +96,10 @@ def main() -> None:
     inf_p.add_argument("--paged-kv", action="store_true")
     inf_p.add_argument("--continuous-batching", action="store_true")
     inf_p.add_argument("--speculative-tokens", type=int, default=0)
+    inf_p.add_argument("--prefix-hit-rate", type=float, default=0.0)
+    inf_p.add_argument("--disaggregated", action="store_true")
+    inf_p.add_argument("--prefill-gpus", type=int, default=4)
+    inf_p.add_argument("--decode-gpus", type=int, default=4)
 
     moe_p = sub.add_parser("moe", help="Estimate expert-parallel MoE AllToAll and expert memory")
     moe_p.add_argument("--experts", type=int, default=8)
@@ -163,6 +167,10 @@ def main() -> None:
             kv_allocator="paged" if args.paged_kv else "contiguous",
             continuous_batching=args.continuous_batching,
             speculative_tokens=args.speculative_tokens,
+            prefix_cache_hit_rate=args.prefix_hit_rate,
+            disaggregated=args.disaggregated,
+            prefill_gpus=args.prefill_gpus,
+            decode_gpus=args.decode_gpus,
             **_model_fields(args.model),
         )
         print(json.dumps(estimate_inference(req), indent=2))
