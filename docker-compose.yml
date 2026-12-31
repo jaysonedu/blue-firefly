@@ -3,5 +3,14 @@ services:
     build: .
     ports:
       - "8080:8080"
+    restart: unless-stopped
     environment:
       PYTHONUNBUFFERED: "1"
+      FIREFLY_LOG_FORMAT: json
+      FIREFLY_REQUEST_TIMEOUT_S: "30"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/ready')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 25s
