@@ -181,6 +181,36 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail="C++ core is not loaded")
         return {"status": "ready", "service": "firefly", "cpp_core_loaded": True}
 
+    @app.get("/api/ops")
+    def ops() -> dict[str, Any]:
+        caps = get_capabilities()
+        ready_ok = bool(caps.get("cpp_core_loaded"))
+        requests = [
+            {"method": method, "path": path, "status": status, "count": count}
+            for (method, path, status), count in sorted(request_counts.items())
+        ]
+        latency = []
+        for path in sorted(latency_count):
+            count = latency_count[path]
+            latency.append(
+                {
+                    "path": path,
+                    "count": count,
+                    "avg_ms": (latency_sum[path] / count) * 1e3 if count else 0.0,
+                }
+            )
+        return {
+            "status": "ready" if ready_ok else "not_ready",
+            "health": "ok",
+            "cpp_core_loaded": ready_ok,
+            "cuda_compiled": bool(caps.get("cuda_compiled")),
+            "torch_cuda_available": bool(caps.get("torch_cuda_available")),
+            "torch_version": caps.get("torch_version"),
+            "version": caps.get("version", "0.1.0"),
+            "requests": requests,
+            "latency": latency,
+        }
+
     @app.get("/metrics")
     def metrics() -> Response:
         lines = [
