@@ -55,6 +55,27 @@ def test_request_id_is_echoed() -> None:
     assert resp.headers["X-Request-ID"] == "resume-bench-1"
 
 
+def test_static_cache_headers(tmp_path) -> None:
+    dist = tmp_path / "dist"
+    assets = dist / "assets"
+    assets.mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>firefly</title>", encoding="utf-8")
+    (assets / "index-abc.js").write_text("console.log(1)", encoding="utf-8")
+    (dist / "favicon.svg").write_text("<svg></svg>", encoding="utf-8")
+    live = TestClient(create_app(dist))
+    index = live.get("/")
+    assert index.status_code == 200
+    assert index.headers["Cache-Control"] == "no-cache"
+    asset = live.get("/assets/index-abc.js")
+    assert asset.status_code == 200
+    assert asset.headers["Cache-Control"] == "public, max-age=31536000, immutable"
+    icon = live.get("/favicon.svg")
+    assert icon.status_code == 200
+    assert icon.headers["Cache-Control"] == "public, max-age=86400"
+    health = live.get("/api/health")
+    assert "Cache-Control" not in health.headers
+
+
 def test_security_headers() -> None:
     resp = client.get("/api/health")
     assert resp.headers["X-Content-Type-Options"] == "nosniff"
