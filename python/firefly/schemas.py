@@ -159,6 +159,18 @@ class MoeRequest(_ClusterRequest):
     memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
 
 
+class CheckpointRequest(BaseModel):
+    model_params_billions: float = Field(default=70.6, gt=0.01, le=2000.0)
+    weight_dtype: Literal["bf16", "fp32"] = "bf16"
+    include_optimizer: bool = True
+    world_size: int = Field(default=64, ge=1, le=4096)
+    sharded: bool = True
+    storage_gbps: float = Field(default=25.0, gt=0.1, le=1000.0)
+    step_time_s: float = Field(default=1.5, gt=0.001, le=3600.0)
+    checkpoint_every_steps: int = Field(default=100, ge=1, le=100000)
+    async_write: bool = True
+
+
 class InferenceRequest(_ClusterRequest):
     num_kv_heads: int = Field(default=8, ge=1, le=256)
     tp_size: int = Field(default=4, ge=1, le=64)

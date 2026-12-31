@@ -9,6 +9,7 @@ import uvicorn
 
 from .dist_runner import DistRunConfig, add_training_args, run_distributed_ddp, training_kwargs
 from .engine import run_collective, run_kernels, simulate_training
+from .checkpoint import estimate_checkpoint
 from .inference import estimate_inference
 from .moe import estimate_expert_parallel
 from .planner import MODEL_PRESETS, plan_parallelism
@@ -16,6 +17,7 @@ from .schemas import (
     CollectiveRunRequest,
     InferenceRequest,
     KernelSuiteRequest,
+    CheckpointRequest,
     MoeRequest,
     PlanRequest,
     TrainingSimRequest,
@@ -100,6 +102,13 @@ def main() -> None:
     moe_p.add_argument("--gpu", default="H100_SXM5_80GB")
     moe_p.add_argument("--seq-len", type=int, default=4096)
 
+    ckpt_p = sub.add_parser("checkpoint", help="Estimate checkpoint size, save time, and step overhead")
+    ckpt_p.add_argument("--params-b", type=float, default=70.6)
+    ckpt_p.add_argument("--world-size", type=int, default=64)
+    ckpt_p.add_argument("--storage-gbps", type=float, default=25.0)
+    ckpt_p.add_argument("--every", type=int, default=100)
+    ckpt_p.add_argument("--sync", action="store_true", help="block the training step on the write")
+
     args = parser.parse_args()
 
     if args.command == "serve":
@@ -158,6 +167,15 @@ def main() -> None:
             seq_len=args.seq_len,
         )
         print(json.dumps(estimate_expert_parallel(req), indent=2))
+    elif args.command == "checkpoint":
+        req = CheckpointRequest(
+            model_params_billions=args.params_b,
+            world_size=args.world_size,
+            storage_gbps=args.storage_gbps,
+            checkpoint_every_steps=args.every,
+            async_write=not args.sync,
+        )
+        print(json.dumps(estimate_checkpoint(req), indent=2))
     elif args.command == "ddp":
         res = run_distributed_ddp(
             DistRunConfig(world_size=args.world_size, backend=args.backend, steps=args.steps, **training_kwargs(args)),
