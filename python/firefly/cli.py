@@ -15,6 +15,7 @@ from .inference import estimate_inference
 from .sequence_parallel import estimate_sequence_parallel
 from .lora import estimate_lora
 from .moe import estimate_expert_parallel
+from .offload import estimate_offload
 from .planner import MODEL_PRESETS, plan_parallelism
 from .schemas import (
     CollectiveRunRequest,
@@ -25,6 +26,7 @@ from .schemas import (
     ContextParallelRequest,
     SequenceParallelRequest,
     MoeRequest,
+    OffloadRequest,
     PlanRequest,
     TrainingSimRequest,
 )
@@ -125,6 +127,12 @@ def main() -> None:
     sp_p.add_argument("--gpu", default="H100_SXM5_80GB")
     sp_p.add_argument("--no-sp", action="store_true", help="price tensor parallel without sequence sharding")
 
+    off_p = sub.add_parser("offload", help="Estimate CPU or NVMe optimizer offload")
+    off_p.add_argument("--model", default="llama3-70b", choices=sorted(MODEL_PRESETS))
+    off_p.add_argument("--target", default="cpu", choices=["none", "cpu", "nvme"])
+    off_p.add_argument("--world-size", type=int, default=8)
+    off_p.add_argument("--gpu", default="H100_SXM5_80GB")
+
     lora_p = sub.add_parser("lora", help="Estimate LoRA or QLoRA training memory")
     lora_p.add_argument("--model", default="llama3-70b", choices=sorted(MODEL_PRESETS))
     lora_p.add_argument("--rank", type=int, default=16)
@@ -218,6 +226,14 @@ def main() -> None:
             seq_len=args.seq_len,
         )
         print(json.dumps(estimate_sequence_parallel(req), indent=2))
+    elif args.command == "offload":
+        req = OffloadRequest(
+            gpu_sku=args.gpu,
+            target=args.target,
+            world_size=args.world_size,
+            **_model_fields(args.model),
+        )
+        print(json.dumps(estimate_offload(req), indent=2))
     elif args.command == "lora":
         req = LoraRequest(
             gpu_sku=args.gpu,

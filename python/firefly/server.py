@@ -32,6 +32,7 @@ from .inference import estimate_inference
 from .sequence_parallel import estimate_sequence_parallel
 from .lora import estimate_lora
 from .moe import estimate_expert_parallel
+from .offload import estimate_offload
 from .planner import MODEL_PRESETS, plan_parallelism
 from .presets import CLUSTER_PRESETS
 from .schemas import (
@@ -47,6 +48,7 @@ from .schemas import (
     LoraRequest,
     KernelSuiteRequest,
     MoeRequest,
+    OffloadRequest,
     PlanRequest,
     TraceExportRequest,
     TrainingSimRequest,
@@ -174,6 +176,13 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     @app.post("/api/inference/estimate")
     def api_inference(req: InferenceRequest) -> dict[str, Any]:
         return estimate_inference(req)
+
+    @app.post("/api/offload/estimate")
+    def api_offload(req: OffloadRequest) -> dict[str, Any]:
+        try:
+            return estimate_offload(req)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/lora/estimate")
     def api_lora(req: LoraRequest) -> dict[str, Any]:
