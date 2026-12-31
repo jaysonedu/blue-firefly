@@ -10,8 +10,16 @@ import uvicorn
 from .dist_runner import DistRunConfig, add_training_args, run_distributed_ddp, training_kwargs
 from .engine import run_collective, run_kernels, simulate_training
 from .inference import estimate_inference
+from .moe import estimate_expert_parallel
 from .planner import MODEL_PRESETS, plan_parallelism
-from .schemas import CollectiveRunRequest, InferenceRequest, KernelSuiteRequest, PlanRequest, TrainingSimRequest
+from .schemas import (
+    CollectiveRunRequest,
+    InferenceRequest,
+    KernelSuiteRequest,
+    MoeRequest,
+    PlanRequest,
+    TrainingSimRequest,
+)
 
 
 def _model_fields(model_id: str) -> dict:
@@ -82,6 +90,13 @@ def main() -> None:
     inf_p.add_argument("--dtype", default="bf16", choices=["bf16", "fp8", "int4"])
     inf_p.add_argument("--batch", type=int, default=32)
 
+    moe_p = sub.add_parser("moe", help="Estimate expert-parallel MoE AllToAll and expert memory")
+    moe_p.add_argument("--experts", type=int, default=8)
+    moe_p.add_argument("--top-k", type=int, default=2)
+    moe_p.add_argument("--ep", type=int, default=8)
+    moe_p.add_argument("--gpu", default="H100_SXM5_80GB")
+    moe_p.add_argument("--seq-len", type=int, default=4096)
+
     args = parser.parse_args()
 
     if args.command == "serve":
@@ -128,6 +143,15 @@ def main() -> None:
             **_model_fields(args.model),
         )
         print(json.dumps(estimate_inference(req), indent=2))
+    elif args.command == "moe":
+        req = MoeRequest(
+            gpu_sku=args.gpu,
+            num_experts=args.experts,
+            top_k=args.top_k,
+            expert_parallel=args.ep,
+            seq_len=args.seq_len,
+        )
+        print(json.dumps(estimate_expert_parallel(req), indent=2))
     elif args.command == "ddp":
         res = run_distributed_ddp(
             DistRunConfig(world_size=args.world_size, backend=args.backend, steps=args.steps, **training_kwargs(args)),

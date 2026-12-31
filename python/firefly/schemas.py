@@ -145,6 +145,20 @@ class PlanRequest(_ClusterRequest):
     top_k: int = Field(default=10, ge=1, le=50)
 
 
+class MoeRequest(_ClusterRequest):
+    num_layers: int = Field(default=32, ge=1, le=256)
+    hidden_dim: int = Field(default=4096, ge=64, le=32768)
+    num_experts: int = Field(default=8, ge=1, le=256)
+    top_k: int = Field(default=2, ge=1, le=16)
+    expert_parallel: int = Field(default=8, ge=1, le=256)
+    expert_ffn_dim: int = Field(default=14336, ge=64, le=131072)
+    micro_batch_size: int = Field(default=2, ge=1, le=256)
+    seq_len: int = Field(default=4096, ge=16, le=131072)
+    mixed_precision_bf16: bool = True
+    capacity_factor: float = Field(default=1.25, ge=0.5, le=4.0)
+    memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
+
+
 class InferenceRequest(_ClusterRequest):
     num_kv_heads: int = Field(default=8, ge=1, le=256)
     tp_size: int = Field(default=4, ge=1, le=64)
