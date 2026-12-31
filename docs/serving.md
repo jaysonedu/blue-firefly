@@ -27,6 +27,14 @@ a + a^2 + ... + a^k
 
 The target still emits one bonus token, so tokens per target step are `1 + accepted`. The step costs `1 + k * draft_cost_ratio` target-decode equivalents. Time per output token falls by that speedup.
 
+## Prefix cache
+
+A prefix-cache hit rate `h` skips prefill for `h · prompt_tokens`. Uncached queries still attend over the cached prefix, so attention work falls with the uncached suffix while decode still sees the full context. Shared prefix KV is stored once; per-request capacity uses the uncached prompt plus generated tokens. Paged allocation turns that shorter live length into a larger batch; a contiguous reservation of `max_seq_len` does not.
+
+## Prefill/decode disaggregation
+
+Colocated serving runs prefill and decode on the same tensor-parallel group. Disaggregated serving bills `prefill_gpus + decode_gpus` and sizes each phase on its own pool, so a wider prefill pool can cut TTFT without changing decode TPOT.
+
 ```powershell
-firefly infer --paged-kv --continuous-batching --speculative-tokens 4
+firefly infer --paged-kv --continuous-batching --speculative-tokens 4 --prefix-hit-rate 0.5 --disaggregated --prefill-gpus 8 --decode-gpus 4
 ```
