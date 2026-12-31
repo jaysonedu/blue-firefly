@@ -169,3 +169,10 @@ class InferenceRequest(_ClusterRequest):
     output_tokens: int = Field(default=512, ge=1, le=32768)
     tpot_slo_ms: float = Field(default=50.0, gt=0.0, le=10000.0)
     memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
+    kv_allocator: Literal["contiguous", "paged"] = "contiguous"
+    max_seq_len: int = Field(default=8192, ge=16, le=131072)
+    page_size: int = Field(default=16, ge=1, le=256)
+    continuous_batching: bool = False
+    speculative_tokens: int = Field(default=0, ge=0, le=16)
+    draft_acceptance: float = Field(default=0.7, ge=0.0, le=1.0)
+    draft_cost_ratio: float = Field(default=0.15, gt=0.0, le=1.0)
