@@ -26,6 +26,7 @@ import type {
   ClusterConfig,
   ClusterPreset,
   CollectiveAlgo,
+  CollectiveOp,
   ModelPreset,
   PlanCandidate,
   CollectiveRunResult,
@@ -51,6 +52,7 @@ export const App: React.FC = () => {
   const [interLink, setInterLink] = useState("InfiniBandNDR");
 
   // Collective controls
+  const [op, setOp] = useState<CollectiveOp>("AllReduce");
   const [algo, setAlgo] = useState<CollectiveAlgo>("RingAllReduce");
   const [tensorMb, setTensorMb] = useState(16);
   const [collectiveData, setCollectiveData] = useState<CollectiveRunResult | null>(null);
@@ -83,7 +85,7 @@ export const App: React.FC = () => {
   const [runningDist, setRunningDist] = useState(false);
 
   const runCollectiveAndSweep = useCallback(
-    async (ws = worldSize, gpn = gpusPerNode, sku = gpuSku, intra = intraLink, inter = interLink, a = algo, mb = tensorMb) => {
+    async (ws = worldSize, gpn = gpusPerNode, sku = gpuSku, intra = intraLink, inter = interLink, a = algo, mb = tensorMb, collectiveOp = op) => {
       setLoadingCollective(true);
       setErrorMsg(null);
       try {
@@ -99,6 +101,7 @@ export const App: React.FC = () => {
           postJson<CollectiveRunResult>("/api/collectives/run", {
             ...topology,
             num_elements: Math.min(elements, 16_777_216),
+            op: collectiveOp,
             algorithm: a,
           }),
           postJson<BandwidthSweepResult>("/api/collectives/sweep", topology),
@@ -111,7 +114,7 @@ export const App: React.FC = () => {
         setLoadingCollective(false);
       }
     },
-    [worldSize, gpusPerNode, gpuSku, intraLink, interLink, algo, tensorMb]
+    [worldSize, gpusPerNode, gpuSku, intraLink, interLink, algo, tensorMb, op]
   );
 
   const runTrainingSim = useCallback(
@@ -339,9 +342,20 @@ export const App: React.FC = () => {
         <hr style={{ border: 0, borderTop: "1px solid var(--border)", width: "100%", margin: "4px 0" }} />
 
         <div className="field-group">
+          <label className="field-label">Collective Op</label>
+          <select value={op} onChange={(e) => setOp(e.target.value as CollectiveOp)}>
+            <option value="AllReduce">AllReduce</option>
+            <option value="AllGather">AllGather (ZeRO / FSDP)</option>
+            <option value="ReduceScatter">ReduceScatter</option>
+            <option value="AllToAll">AllToAll (MoE dispatch)</option>
+          </select>
+        </div>
+
+        <div className="field-group">
           <label className="field-label">Collective Algorithm</label>
           <select
             value={algo}
+            disabled={op !== "AllReduce"}
             onChange={(e) => setAlgo(e.target.value as CollectiveAlgo)}
           >
             <option value="RingAllReduce">Ring AllReduce (Bandwidth-Optimal)</option>
@@ -520,7 +534,7 @@ export const App: React.FC = () => {
                 <div className="kpi-card">
                   <div className="kpi-label">Packet Transfers</div>
                   <div className="kpi-value">{collectiveData.packets.length}</div>
-                  <div className="kpi-sub">{collectiveData.algorithm}</div>
+                  <div className="kpi-sub">{collectiveData.op} · {collectiveData.algorithm}</div>
                 </div>
               </div>
             )}

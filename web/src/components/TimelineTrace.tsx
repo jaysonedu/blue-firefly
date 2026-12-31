@@ -15,6 +15,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   allreduce: "#f59e0b",
   reduce_scatter: "#22d3ee",
   all_gather: "#10b981",
+  all_to_all: "#fb7185",
   optimizer: "#34d399",
   bubble: "#f43f5e",
 };

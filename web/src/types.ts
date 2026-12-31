@@ -1,4 +1,5 @@
 export type CollectiveAlgo = "RingAllReduce" | "RecursiveHalvingDoubling" | "HierarchicalAllReduce" | "Auto";
+export type CollectiveOp = "AllReduce" | "AllGather" | "ReduceScatter" | "AllToAll";
 
 export interface ClusterPreset {
   id: string;
@@ -55,6 +56,7 @@ export interface GpuSpec {
 }
 
 export interface CollectiveRunResult {
+  op: string;
   algorithm: string;
   world_size: number;
   tensor_elements: number;
