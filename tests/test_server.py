@@ -75,6 +75,18 @@ def test_rate_limit_and_body_limit(monkeypatch) -> None:
     assert too_big.status_code == 413
 
 
+def test_ops_snapshot() -> None:
+    client.get("/api/health")
+    resp = client.get("/api/ops")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "ready"
+    assert body["health"] == "ok"
+    assert body["cpp_core_loaded"] is True
+    assert any(row["path"] == "/api/health" for row in body["requests"])
+    assert any(row["path"] == "/api/health" and row["avg_ms"] >= 0.0 for row in body["latency"])
+
+
 def test_prometheus_metrics() -> None:
     client.get("/api/health")
     resp = client.get("/metrics")

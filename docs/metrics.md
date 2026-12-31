@@ -6,7 +6,7 @@
 - `firefly_http_requests_total` counts completed HTTP requests by method, path, and status.
 - `firefly_http_request_duration_seconds_sum` and `_count` report request latency by path.
 
-`GET /api/health` is a liveness probe. `GET /api/ready` returns 503 until the C++ core is loaded. Every response includes `X-Request-ID`.
+`GET /api/health` is a liveness probe. `GET /api/ready` returns 503 until the C++ core is loaded. `GET /api/ops` returns the same counters as JSON for the observatory. Every response includes `X-Request-ID`.
 
 ```powershell
 curl http://127.0.0.1:8080/metrics
