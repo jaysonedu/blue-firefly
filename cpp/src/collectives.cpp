@@ -1,4 +1,5 @@
 #include "firefly/collectives.hpp"
+#include "firefly/schedule.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -75,6 +76,12 @@ CollectiveAlgo CollectiveEngine::parse_algo(const std::string& name) {
     if (name == "tree" || name == "halving_doubling" || name == "RecursiveHalvingDoubling") {
         return CollectiveAlgo::RecursiveHalvingDoubling;
     }
+    if (name == "hierarchical" || name == "HierarchicalAllReduce") {
+        return CollectiveAlgo::HierarchicalAllReduce;
+    }
+    if (name == "auto" || name == "Auto") {
+        return CollectiveAlgo::Auto;
+    }
     throw std::invalid_argument("Unknown collective algorithm: " + name);
 }
 
@@ -82,6 +89,8 @@ std::string CollectiveEngine::algo_name(CollectiveAlgo algo) {
     switch (algo) {
     case CollectiveAlgo::RingAllReduce: return "RingAllReduce";
     case CollectiveAlgo::RecursiveHalvingDoubling: return "RecursiveHalvingDoubling";
+    case CollectiveAlgo::HierarchicalAllReduce: return "HierarchicalAllReduce";
+    case CollectiveAlgo::Auto: return "Auto";
     }
     return "Unknown";
 }
@@ -102,6 +111,14 @@ CollectiveRunResult CollectiveEngine::run_allreduce(
     }
 
     const std::size_t tensor_bytes = num_elements * sizeof(float);
+    if (algo == CollectiveAlgo::Auto) {
+        algo = (topology.world_size == world_size) ? select_algorithm(topology, tensor_bytes)
+                                                   : CollectiveAlgo::RingAllReduce;
+    }
+    if (algo == CollectiveAlgo::HierarchicalAllReduce &&
+        !supports_hierarchical(world_size, topology.gpus_per_node)) {
+        throw std::invalid_argument("HierarchicalAllReduce requires world_size to be a multiple of gpus_per_node");
+    }
     CollectiveRunResult result;
     result.algorithm = algo_name(algo);
     result.world_size = world_size;
@@ -233,6 +250,11 @@ CollectiveRunResult CollectiveEngine::run_allreduce(
             clock_us += round_max_us;
         }
         result.simulated_time_us = clock_us;
+    } else if (algo == CollectiveAlgo::HierarchicalAllReduce) {
+        const auto schedule = build_hierarchical_schedule(
+            world_size, topology.gpus_per_node, num_elements, topology.inter_node_link);
+        execute_schedule(schedule, ranks);
+        result.simulated_time_us = emit_schedule_timeline(schedule, topology, result);
     } else {
         // Recursive Halving-Doubling (power-of-two world_size)
         const int log_p = integer_log2(world_size);
@@ -373,7 +395,9 @@ CollectiveRunResult CollectiveEngine::run_allreduce(
         }
     }
     result.max_abs_error = max_err;
-    result.passed_verification = (max_err < 1e-3);
+    // FP32 accumulation error grows with the magnitude of the sum.
+    const double magnitude = reference.empty() ? 1.0 : std::max(1.0, std::abs(reference.back()));
+    result.passed_verification = (max_err < std::max(1e-3, 1e-5 * magnitude));
 
     if (result.simulated_time_us > 0.0) {
         // bytes / us == 1e6 bytes/sec; divide by 1e3 -> GB/s (1e9 bytes/sec)
@@ -443,9 +467,32 @@ std::vector<BandwidthSweepPoint> CollectiveEngine::sweep_bandwidth(
             pt.tree_busbw_gbps = pt.tree_algbw_gbps * factor;
         }
 
+        pt.hier_time_us = estimate_hierarchical_us(topology, static_cast<double>(bytes));
+        if (pt.hier_time_us > 0.0) {
+            pt.hier_algbw_gbps = (static_cast<double>(bytes) / pt.hier_time_us) / 1e3;
+            pt.hier_busbw_gbps = pt.hier_algbw_gbps * factor;
+        }
+
+        double best = pt.ring_time_us;
+        CollectiveAlgo choice = CollectiveAlgo::RingAllReduce;
+        if (pt.tree_time_us > 0.0 && pt.tree_time_us < best) {
+            best = pt.tree_time_us;
+            choice = CollectiveAlgo::RecursiveHalvingDoubling;
+        }
+        // On a single node the hierarchical schedule degenerates to a plain ring.
+        if (p > topology.gpus_per_node && pt.hier_time_us > 0.0 && pt.hier_time_us < best) {
+            choice = CollectiveAlgo::HierarchicalAllReduce;
+        }
+        pt.best_algorithm = algo_name(choice);
+
         out.push_back(pt);
     }
     return out;
+}
+
+CollectiveAlgo CollectiveEngine::select_algorithm(const ClusterTopology& topology, std::size_t bytes) {
+    if (topology.world_size <= 1) return CollectiveAlgo::RingAllReduce;
+    return parse_algo(sweep_bandwidth(topology, {bytes}).front().best_algorithm);
 }
 
 } // namespace firefly

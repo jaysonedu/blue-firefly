@@ -49,3 +49,19 @@ Total time (for power-of-2 $P$):
 $$T_{\text{tree}} = 2 \log_2(P) \cdot \alpha + 2 \cdot \frac{P - 1}{P} \cdot \frac{M}{B}$$
 
 Firefly automatically lets you switch between **Ring** and **Halving-Doubling** in C++ and compare their step count, packet traces, and crossover tensor size $M^*$ where Ring overtakes Tree!
+
+## 4. Hierarchical (Topology-Aware) AllReduce
+
+A flat ring across several nodes is paced by its slowest hop. With $G$ GPUs per node and $N$ nodes, `cpp/src/schedule.cpp` splits the work into three stages:
+
+1. **Intra-node ReduceScatter** over NVLink, leaving each GPU with an $M/G$ shard.
+2. **Inter-node AllReduce** between GPUs with the same local index, so all $G$ NICs work in parallel. The scheduler picks recursive doubling ($O(\log N)$ latency) or a ring ($O(M)$ volume), whichever the cost model prefers.
+3. **Intra-node AllGather** to rebuild the full tensor.
+
+$$T_{\text{hier}} = 2(G-1)\left(\alpha_{\text{intra}} + \frac{M/G}{B_{\text{intra}}}\right) + 2(N-1)\left(\alpha_{\text{inter}} + \frac{M/(GN)}{B_{\text{inter}}}\right)$$
+
+Inter-node traffic per GPU drops by a factor of $G$, which is why `busbw` can exceed the bandwidth of a single NIC on multi-node clusters.
+
+## 5. Automatic Algorithm Selection
+
+`CollectiveAlgo::Auto` evaluates the ring, halving-doubling, and hierarchical cost models for the given topology and message size and runs the cheapest one. Every point returned by `sweep_bandwidth` reports the winner in `best_algorithm`.

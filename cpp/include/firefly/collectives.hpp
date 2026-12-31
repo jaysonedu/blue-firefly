@@ -11,7 +11,9 @@ namespace firefly {
 
 enum class CollectiveAlgo {
     RingAllReduce,
-    RecursiveHalvingDoubling
+    RecursiveHalvingDoubling,
+    HierarchicalAllReduce,
+    Auto // Resolve to the cheapest modeled algorithm for the topology and size
 };
 
 struct CollectivePacket {
@@ -50,6 +52,10 @@ struct BandwidthSweepPoint {
     double tree_time_us = 0.0;
     double tree_algbw_gbps = 0.0;
     double tree_busbw_gbps = 0.0;
+    double hier_time_us = 0.0;
+    double hier_algbw_gbps = 0.0;
+    double hier_busbw_gbps = 0.0;
+    std::string best_algorithm;
 };
 
 class CollectiveEngine {
@@ -71,6 +77,9 @@ public:
     static std::vector<BandwidthSweepPoint> sweep_bandwidth(
         const ClusterTopology& topology,
         const std::vector<std::size_t>& message_sizes_bytes);
+
+    /// Picks the algorithm with the lowest modeled cost, similar to NCCL's tuner.
+    static CollectiveAlgo select_algorithm(const ClusterTopology& topology, std::size_t bytes);
 };
 
 } // namespace firefly

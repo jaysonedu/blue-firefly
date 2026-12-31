@@ -23,7 +23,12 @@ def main() -> None:
     col_p = sub.add_parser("collective", help="Run a C++20 multithreaded AllReduce benchmark")
     col_p.add_argument("--world-size", type=int, default=8)
     col_p.add_argument("--elements", type=int, default=262144)
-    col_p.add_argument("--algo", default="RingAllReduce", choices=["RingAllReduce", "RecursiveHalvingDoubling"])
+    col_p.add_argument("--gpus-per-node", type=int, default=8)
+    col_p.add_argument(
+        "--algo",
+        default="RingAllReduce",
+        choices=["RingAllReduce", "RecursiveHalvingDoubling", "HierarchicalAllReduce", "Auto"],
+    )
     col_p.add_argument("--gpu", default="H100_SXM5_80GB")
 
     sim_p = sub.add_parser("simulate", help="Simulate 3D parallelism memory, 1F1B pipeline, and Roofline")
@@ -48,6 +53,7 @@ def main() -> None:
         res = run_collective(
             CollectiveRunRequest(
                 world_size=args.world_size,
+                gpus_per_node=args.gpus_per_node,
                 num_elements=args.elements,
                 algorithm=args.algo,
                 gpu_sku=args.gpu,

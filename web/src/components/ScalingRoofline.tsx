@@ -22,7 +22,7 @@ export const ScalingRoofline: React.FC<Props> = ({ sweep, roofline }) => {
     const pts = sweep.points;
     const maxBw = Math.max(
       1,
-      ...pts.map((p) => Math.max(p.ring_busbw_gbps, p.tree_busbw_gbps))
+      ...pts.map((p) => Math.max(p.ring_busbw_gbps, p.tree_busbw_gbps, p.hier_busbw_gbps))
     ) * 1.15;
 
     const xOf = (idx: number) =>
@@ -37,6 +37,11 @@ export const ScalingRoofline: React.FC<Props> = ({ sweep, roofline }) => {
       .map((p, i) => `${i === 0 ? "M" : "L"} ${xOf(i).toFixed(1)} ${yOf(p.tree_busbw_gbps).toFixed(1)}`)
       .join(" ");
 
+    const hasHier = pts.some((p) => p.hier_time_us > 0 && Math.abs(p.hier_time_us - p.ring_time_us) > 1e-6);
+    const hierPath = pts
+      .map((p, i) => `${i === 0 ? "M" : "L"} ${xOf(i).toFixed(1)} ${yOf(p.hier_busbw_gbps).toFixed(1)}`)
+      .join(" ");
+
     return (
       <div className="card">
         <div className="card-header">
@@ -49,6 +54,7 @@ export const ScalingRoofline: React.FC<Props> = ({ sweep, roofline }) => {
           <div style={{ display: "flex", gap: 12, fontSize: 11 }}>
             <span style={{ color: "#22d3ee" }}>● Ring BusBW</span>
             <span style={{ color: "#f59e0b" }}>● Halving-Doubling BusBW</span>
+            {hasHier && <span style={{ color: "#c084fc" }}>● Hierarchical BusBW</span>}
           </div>
         </div>
 
@@ -71,6 +77,7 @@ export const ScalingRoofline: React.FC<Props> = ({ sweep, roofline }) => {
 
           <path d={ringPath} fill="none" stroke="#22d3ee" strokeWidth={2.5} />
           <path d={treePath} fill="none" stroke="#f59e0b" strokeWidth={2.5} strokeDasharray="5 3" />
+          {hasHier && <path d={hierPath} fill="none" stroke="#c084fc" strokeWidth={2.5} />}
 
           {pts.map((p, i) => (
             <g key={p.bytes}>
@@ -80,6 +87,11 @@ export const ScalingRoofline: React.FC<Props> = ({ sweep, roofline }) => {
               <circle cx={xOf(i)} cy={yOf(p.tree_busbw_gbps)} r={3.2} fill="#f59e0b">
                 <title>{`${formatSize(p.bytes)}: Tree ${p.tree_busbw_gbps.toFixed(1)} GB/s (${p.tree_time_us.toFixed(1)} us)`}</title>
               </circle>
+              {hasHier && (
+                <circle cx={xOf(i)} cy={yOf(p.hier_busbw_gbps)} r={3.2} fill="#c084fc">
+                  <title>{`${formatSize(p.bytes)}: Hierarchical ${p.hier_busbw_gbps.toFixed(1)} GB/s (${p.hier_time_us.toFixed(1)} us)`}</title>
+                </circle>
+              )}
               {i % 2 === 0 && (
                 <text x={xOf(i)} y={H - 12} fill="#64748b" fontSize={10} textAnchor="middle">
                   {formatSize(p.bytes)}

@@ -12,6 +12,8 @@ GpuSkuName = Literal[
     "L40S_48GB",
     "RTX_4090_24GB",
     "SimulatedCPU",
+    "H200_SXM_141GB",
+    "B200_180GB",
 ]
 
 InterconnectName = Literal[
@@ -22,9 +24,11 @@ InterconnectName = Literal[
     "InfiniBandNDR",
     "RoCEv2",
     "SharedMemory",
+    "NVLink5",
+    "InfiniBandXDR",
 ]
 
-CollectiveAlgoName = Literal["RingAllReduce", "RecursiveHalvingDoubling"]
+CollectiveAlgoName = Literal["RingAllReduce", "RecursiveHalvingDoubling", "HierarchicalAllReduce", "Auto"]
 ShardingStrategyName = Literal["DDP", "ZeRO1", "ZeRO2", "ZeRO3_FSDP"]
 
 

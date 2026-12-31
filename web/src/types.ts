@@ -1,3 +1,5 @@
+export type CollectiveAlgo = "RingAllReduce" | "RecursiveHalvingDoubling" | "HierarchicalAllReduce" | "Auto";
+
 export interface ClusterPreset {
   id: string;
   label: string;
@@ -81,6 +83,10 @@ export interface BandwidthSweepPoint {
   tree_time_us: number;
   tree_algbw_gbps: number;
   tree_busbw_gbps: number;
+  hier_time_us: number;
+  hier_algbw_gbps: number;
+  hier_busbw_gbps: number;
+  best_algorithm: string;
 }
 
 export interface BandwidthSweepResult {

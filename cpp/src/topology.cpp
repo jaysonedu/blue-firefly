@@ -15,6 +15,10 @@ GpuHardwareSpec ClusterTopology::get_gpu_spec(GpuSku sku) {
         return {sku, "NVIDIA L40S 48GB", 48.0, 362.0, 91.6, 864.0};
     case GpuSku::RTX_4090_24GB:
         return {sku, "NVIDIA RTX 4090 24GB", 24.0, 165.0, 82.6, 1008.0};
+    case GpuSku::H200_SXM_141GB:
+        return {sku, "NVIDIA H200 SXM 141GB", 141.0, 989.0, 67.0, 4800.0};
+    case GpuSku::B200_180GB:
+        return {sku, "NVIDIA B200 180GB", 180.0, 2250.0, 75.0, 7700.0};
     case GpuSku::SimulatedCPU:
         return {sku, "Host CPU / Gloo Rank", 64.0, 2.5, 2.5, 68.0};
     }
@@ -47,6 +51,14 @@ void ClusterTopology::get_link_defaults(InterconnectKind kind, double& out_bw_gb
         out_bw_gbps = 25.0; // 200 Gbps
         out_latency_us = 4.5;
         return;
+    case InterconnectKind::NVLink5:
+        out_bw_gbps = 900.0;
+        out_latency_us = 1.0;
+        return;
+    case InterconnectKind::InfiniBandXDR:
+        out_bw_gbps = 100.0; // 800 Gbps
+        out_latency_us = 1.8;
+        return;
     case InterconnectKind::SharedMemory:
         out_bw_gbps = 45.0;
         out_latency_us = 0.8;
@@ -63,6 +75,8 @@ std::string ClusterTopology::interconnect_name(InterconnectKind kind) {
     case InterconnectKind::InfiniBandNDR: return "InfiniBand NDR (50 GB/s)";
     case InterconnectKind::RoCEv2: return "RoCEv2 200G (25 GB/s)";
     case InterconnectKind::SharedMemory: return "Host Shared Memory";
+    case InterconnectKind::NVLink5: return "NVLink 5.0 (900 GB/s)";
+    case InterconnectKind::InfiniBandXDR: return "InfiniBand XDR (100 GB/s)";
     }
     return "Unknown";
 }
@@ -73,6 +87,8 @@ GpuSku ClusterTopology::parse_gpu_sku(const std::string& name) {
     if (name == "L40S" || name == "L40S_48GB") return GpuSku::L40S_48GB;
     if (name == "RTX4090" || name == "RTX_4090_24GB") return GpuSku::RTX_4090_24GB;
     if (name == "CPU" || name == "SimulatedCPU") return GpuSku::SimulatedCPU;
+    if (name == "H200" || name == "H200_SXM_141GB") return GpuSku::H200_SXM_141GB;
+    if (name == "B200" || name == "B200_180GB") return GpuSku::B200_180GB;
     throw std::invalid_argument("Unknown GPU SKU: " + name);
 }
 
@@ -84,6 +100,8 @@ InterconnectKind ClusterTopology::parse_interconnect(const std::string& name) {
     if (name == "InfiniBandNDR") return InterconnectKind::InfiniBandNDR;
     if (name == "RoCEv2") return InterconnectKind::RoCEv2;
     if (name == "SharedMemory") return InterconnectKind::SharedMemory;
+    if (name == "NVLink5") return InterconnectKind::NVLink5;
+    if (name == "InfiniBandXDR") return InterconnectKind::InfiniBandXDR;
     throw std::invalid_argument("Unknown interconnect kind: " + name);
 }
 

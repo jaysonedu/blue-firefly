@@ -13,7 +13,9 @@ enum class InterconnectKind {
     PCIeGen4,      // 32 GB/s unidirectional x16
     InfiniBandNDR, // 50 GB/s unidirectional (400 Gbps)
     RoCEv2,        // 25 GB/s unidirectional (200 Gbps)
-    SharedMemory   // Host CPU memory bus / local Gloo
+    SharedMemory,  // Host CPU memory bus / local Gloo
+    NVLink5,       // 900 GB/s unidirectional (1.8 TB/s bidirectional, B200)
+    InfiniBandXDR  // 100 GB/s unidirectional (800 Gbps)
 };
 
 enum class GpuSku {
@@ -21,7 +23,9 @@ enum class GpuSku {
     A100_SXM4_80GB,
     L40S_48GB,
     RTX_4090_24GB,
-    SimulatedCPU
+    SimulatedCPU,
+    H200_SXM_141GB,
+    B200_180GB
 };
 
 struct GpuHardwareSpec {
