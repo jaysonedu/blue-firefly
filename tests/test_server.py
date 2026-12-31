@@ -6,7 +6,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from firefly.server import app
+from firefly.server import app, create_app
 
 client = TestClient(app)
 
@@ -31,6 +31,27 @@ def test_ready_endpoint() -> None:
 def test_request_id_is_echoed() -> None:
     resp = client.get("/api/health", headers={"X-Request-ID": "resume-bench-1"})
     assert resp.headers["X-Request-ID"] == "resume-bench-1"
+
+
+def test_rate_limit_and_body_limit(monkeypatch) -> None:
+    monkeypatch.setenv("FIREFLY_RATE_LIMIT_PER_MIN", "2")
+    monkeypatch.setenv("FIREFLY_MAX_BODY_BYTES", "32")
+    from firefly.server import create_app
+
+    limited = TestClient(create_app())
+    assert limited.get("/api/health").status_code == 200
+    assert limited.post("/api/plan", json={"num_gpus": 8}).status_code == 200
+    assert limited.post("/api/plan", json={"num_gpus": 8}).status_code == 200
+    blocked = limited.post("/api/plan", json={"num_gpus": 8})
+    assert blocked.status_code == 429
+    assert blocked.headers["Retry-After"] == "60"
+
+    too_big = limited.post(
+        "/api/inference/estimate",
+        content=b"{" + b"x" * 64 + b"}",
+        headers={"Content-Type": "application/json"},
+    )
+    assert too_big.status_code == 413
 
 
 def test_prometheus_metrics() -> None:
