@@ -71,6 +71,25 @@ class TraceUploadJsonRequest(BaseModel):
 
 logger = logging.getLogger("firefly.api")
 
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy": (
+        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; "
+        "img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
+        "connect-src 'self' ws: wss:; object-src 'none'"
+    ),
+}
+
+
+def _with_security_headers(response: Response, request_id: str) -> Response:
+    response.headers["X-Request-ID"] = request_id
+    for key, value in SECURITY_HEADERS.items():
+        response.headers[key] = value
+    return response
+
 
 def _cors_origins() -> list[str]:
     raw = os.environ.get("FIREFLY_CORS_ORIGINS", "*").strip()
@@ -113,10 +132,12 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         started = time.perf_counter()
         content_length = request.headers.get("content-length")
         if content_length and content_length.isdigit() and int(content_length) > max_body_bytes:
-            return JSONResponse(
-                status_code=413,
-                content={"detail": "request body too large", "request_id": request_id},
-                headers={"X-Request-ID": request_id},
+            return _with_security_headers(
+                JSONResponse(
+                    status_code=413,
+                    content={"detail": "request body too large", "request_id": request_id},
+                ),
+                request_id,
             )
         if rate_limit > 0 and request.url.path not in probe_paths:
             client = request.client.host if request.client else "unknown"
@@ -124,11 +145,12 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             window = [stamp for stamp in rate_windows[client] if now - stamp < 60.0]
             if len(window) >= rate_limit:
                 rate_windows[client] = window
-                return JSONResponse(
+                blocked = JSONResponse(
                     status_code=429,
                     content={"detail": "rate limit exceeded", "request_id": request_id},
-                    headers={"X-Request-ID": request_id, "Retry-After": "60"},
+                    headers={"Retry-After": "60"},
                 )
+                return _with_security_headers(blocked, request_id)
             window.append(now)
             rate_windows[client] = window
         try:
@@ -137,17 +159,19 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             else:
                 response = await call_next(request)
         except asyncio.TimeoutError:
-            return JSONResponse(
-                status_code=504,
-                content={"detail": "request timed out", "request_id": request_id},
-                headers={"X-Request-ID": request_id},
+            return _with_security_headers(
+                JSONResponse(
+                    status_code=504,
+                    content={"detail": "request timed out", "request_id": request_id},
+                ),
+                request_id,
             )
         elapsed = time.perf_counter() - started
         path = request.url.path
         request_counts[(request.method, path, response.status_code)] += 1
         latency_sum[path] += elapsed
         latency_count[path] += 1
-        response.headers["X-Request-ID"] = request_id
+        _with_security_headers(response, request_id)
         logger.info(
             "request method=%s path=%s status=%s duration_ms=%.2f request_id=%s",
             request.method,
@@ -164,10 +188,12 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             raise exc
         request_id = getattr(request.state, "request_id", uuid.uuid4().hex)
         logger.exception("unhandled error request_id=%s", request_id)
-        return JSONResponse(
-            status_code=500,
-            content={"detail": "internal server error", "request_id": request_id},
-            headers={"X-Request-ID": request_id},
+        return _with_security_headers(
+            JSONResponse(
+                status_code=500,
+                content={"detail": "internal server error", "request_id": request_id},
+            ),
+            request_id,
         )
 
     @app.get("/api/health")
