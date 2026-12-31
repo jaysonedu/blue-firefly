@@ -37,6 +37,11 @@ def main() -> None:
     col_p.add_argument("--elements", type=int, default=262144)
     col_p.add_argument("--gpus-per-node", type=int, default=8)
     col_p.add_argument(
+        "--op",
+        default="AllReduce",
+        choices=["AllReduce", "AllGather", "ReduceScatter", "AllToAll"],
+    )
+    col_p.add_argument(
         "--algo",
         default="RingAllReduce",
         choices=["RingAllReduce", "RecursiveHalvingDoubling", "HierarchicalAllReduce", "Auto"],
@@ -85,6 +90,7 @@ def main() -> None:
                 world_size=args.world_size,
                 gpus_per_node=args.gpus_per_node,
                 num_elements=args.elements,
+                op=args.op,
                 algorithm=args.algo,
                 gpu_sku=args.gpu,
             )

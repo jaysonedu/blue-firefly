@@ -90,14 +90,16 @@ export const TopologyCanvas: React.FC<Props> = ({ data }) => {
 
   const currentPhase = activePackets[0]?.phase ?? "reduce_scatter";
   const isAllGather = currentPhase === "all_gather";
+  const isAllToAll = currentPhase === "all_to_all";
+  const phaseLabel = isAllToAll ? "AllToAll exchange" : isAllGather ? "AllGather" : "Reduce-Scatter";
 
   return (
     <div className="card">
       <div className="card-header">
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <h3 className="card-title">GPU Interconnect Topology & Packet Flow</h3>
-          <span className={`badge ${isAllGather ? "badge-warn" : "badge-cyan"}`}>
-            {isAllGather ? "Phase 2: AllGather" : "Phase 1: Reduce-Scatter"}
+          <span className={`badge ${isAllToAll ? "badge-warn" : isAllGather ? "badge-warn" : "badge-cyan"}`}>
+            {phaseLabel}
           </span>
           <span className="badge mono">
             Round {roundIdx + 1} / {maxRound + 1}

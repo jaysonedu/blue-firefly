@@ -40,6 +40,12 @@ PYBIND11_MODULE(_firefly_core, m) {
         .value("HierarchicalAllReduce", firefly::CollectiveAlgo::HierarchicalAllReduce)
         .value("Auto", firefly::CollectiveAlgo::Auto);
 
+    py::enum_<firefly::CollectiveOp>(m, "CollectiveOp")
+        .value("AllReduce", firefly::CollectiveOp::AllReduce)
+        .value("AllGather", firefly::CollectiveOp::AllGather)
+        .value("ReduceScatter", firefly::CollectiveOp::ReduceScatter)
+        .value("AllToAll", firefly::CollectiveOp::AllToAll);
+
     py::enum_<firefly::ShardingStrategy>(m, "ShardingStrategy")
         .value("DDP", firefly::ShardingStrategy::DDP)
         .value("ZeRO1", firefly::ShardingStrategy::ZeRO1)
@@ -112,6 +118,7 @@ PYBIND11_MODULE(_firefly_core, m) {
         .def_readonly("link_bandwidth_gbps", &firefly::CollectivePacket::link_bandwidth_gbps);
 
     py::class_<firefly::CollectiveRunResult>(m, "CollectiveRunResult")
+        .def_readonly("op", &firefly::CollectiveRunResult::op)
         .def_readonly("algorithm", &firefly::CollectiveRunResult::algorithm)
         .def_readonly("world_size", &firefly::CollectiveRunResult::world_size)
         .def_readonly("tensor_elements", &firefly::CollectiveRunResult::tensor_elements)
@@ -141,9 +148,15 @@ PYBIND11_MODULE(_firefly_core, m) {
     py::class_<firefly::CollectiveEngine>(m, "CollectiveEngine")
         .def_static("parse_algo", &firefly::CollectiveEngine::parse_algo)
         .def_static("algo_name", &firefly::CollectiveEngine::algo_name)
+        .def_static("parse_op", &firefly::CollectiveEngine::parse_op)
+        .def_static("op_name", &firefly::CollectiveEngine::op_name)
         .def_static(
             "run_allreduce",
             &firefly::CollectiveEngine::run_allreduce,
+            py::call_guard<py::gil_scoped_release>())
+        .def_static(
+            "run_collective_op",
+            &firefly::CollectiveEngine::run_collective_op,
             py::call_guard<py::gil_scoped_release>())
         .def_static("sweep_bandwidth", &firefly::CollectiveEngine::sweep_bandwidth)
         .def_static("select_algorithm", &firefly::CollectiveEngine::select_algorithm);

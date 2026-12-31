@@ -65,3 +65,13 @@ Inter-node traffic per GPU drops by a factor of $G$, which is why `busbw` can ex
 ## 5. Automatic Algorithm Selection
 
 `CollectiveAlgo::Auto` evaluates the ring, halving-doubling, and hierarchical cost models for the given topology and message size and runs the cheapest one. Every point returned by `sweep_bandwidth` reports the winner in `best_algorithm`.
+
+## 6. AllGather, ReduceScatter, and AllToAll
+
+ZeRO, tensor parallelism, and mixture-of-experts routing need more than AllReduce. `run_collective_op` executes the missing primitives on the same rank buffers and verifies them against an independent reference:
+
+- **ReduceScatter** is the first half of ring AllReduce. Each rank sends $M/P$ bytes for $P-1$ steps and finishes with one reduced shard. Bus bandwidth uses the $(P-1)/P$ factor.
+- **AllGather** is the second half. Each rank starts with an $M/P$ shard and finishes with the full tensor of size $M$.
+- **AllToAll** exchanges a distinct $M/P$ block with every peer. Rank $r$ sends block $j$ to rank $j$ and receives rank $j$'s block destined for $r$. This is the dispatch/combine pattern used by expert parallelism.
+
+All three primitives currently run as rings, which is the bandwidth-optimal schedule for large messages.

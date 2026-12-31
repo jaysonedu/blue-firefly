@@ -29,6 +29,7 @@ InterconnectName = Literal[
 ]
 
 CollectiveAlgoName = Literal["RingAllReduce", "RecursiveHalvingDoubling", "HierarchicalAllReduce", "Auto"]
+CollectiveOpName = Literal["AllReduce", "AllGather", "ReduceScatter", "AllToAll"]
 ShardingStrategyName = Literal["DDP", "ZeRO1", "ZeRO2", "ZeRO3_FSDP"]
 
 
@@ -46,6 +47,7 @@ class ClusterPreset(BaseModel):
 class CollectiveRunRequest(BaseModel):
     world_size: int = Field(default=8, ge=1, le=64)
     num_elements: int = Field(default=262144, ge=1, le=16_777_216)
+    op: CollectiveOpName = "AllReduce"
     algorithm: CollectiveAlgoName = "RingAllReduce"
     gpu_sku: GpuSkuName = "H100_SXM5_80GB"
     gpus_per_node: int = Field(default=8, ge=1, le=64)
