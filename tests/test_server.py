@@ -17,6 +17,20 @@ def test_health_endpoint() -> None:
     body = resp.json()
     assert body["status"] == "ok"
     assert body["service"] == "firefly"
+    assert resp.headers["X-Request-ID"]
+
+
+def test_ready_endpoint() -> None:
+    resp = client.get("/api/ready")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "ready"
+    assert body["cpp_core_loaded"] is True
+
+
+def test_request_id_is_echoed() -> None:
+    resp = client.get("/api/health", headers={"X-Request-ID": "resume-bench-1"})
+    assert resp.headers["X-Request-ID"] == "resume-bench-1"
 
 
 def test_prometheus_metrics() -> None:
@@ -26,6 +40,7 @@ def test_prometheus_metrics() -> None:
     assert "text/plain" in resp.headers["content-type"]
     assert "firefly_up 1" in resp.text
     assert 'firefly_http_requests_total{method="GET",path="/api/health"' in resp.text
+    assert "firefly_http_request_duration_seconds_count" in resp.text
 
 
 def test_collectives_and_sweep_endpoints() -> None:

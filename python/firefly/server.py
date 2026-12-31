@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections import Counter
+import logging
+import os
+import time
+import uuid
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -59,6 +64,16 @@ class TraceUploadJsonRequest(BaseModel):
     trace_json: str
 
 
+logger = logging.getLogger("firefly.api")
+
+
+def _cors_origins() -> list[str]:
+    raw = os.environ.get("FIREFLY_CORS_ORIGINS", "*").strip()
+    if raw == "*":
+        return ["*"]
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
 def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     app = FastAPI(
         title="Firefly GPU AI Infrastructure Observatory",
@@ -66,25 +81,64 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         description="C++20/CUDA distributed collectives, memory roofline, and PyTorch DDP telemetry API.",
     )
 
+    origins = _cors_origins()
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
+        allow_origins=origins,
+        allow_credentials=origins != ["*"],
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
 
     request_counts: Counter[tuple[str, str, int]] = Counter()
+    latency_sum: dict[str, float] = defaultdict(float)
+    latency_count: dict[str, int] = defaultdict(int)
 
     @app.middleware("http")
-    async def count_requests(request: Request, call_next):
+    async def observe_requests(request: Request, call_next):
+        request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+        request.state.request_id = request_id
+        started = time.perf_counter()
         response = await call_next(request)
-        request_counts[(request.method, request.url.path, response.status_code)] += 1
+        elapsed = time.perf_counter() - started
+        path = request.url.path
+        request_counts[(request.method, path, response.status_code)] += 1
+        latency_sum[path] += elapsed
+        latency_count[path] += 1
+        response.headers["X-Request-ID"] = request_id
+        logger.info(
+            "request method=%s path=%s status=%s duration_ms=%.2f request_id=%s",
+            request.method,
+            path,
+            response.status_code,
+            elapsed * 1e3,
+            request_id,
+        )
         return response
+
+    @app.exception_handler(Exception)
+    async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+        if isinstance(exc, HTTPException):
+            raise exc
+        request_id = getattr(request.state, "request_id", uuid.uuid4().hex)
+        logger.exception("unhandled error request_id=%s", request_id)
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "internal server error", "request_id": request_id},
+            headers={"X-Request-ID": request_id},
+        )
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "service": "firefly"}
+
+    @app.get("/api/ready")
+    def ready() -> dict[str, Any]:
+        caps = get_capabilities()
+        if not caps.get("cpp_core_loaded"):
+            raise HTTPException(status_code=503, detail="C++ core is not loaded")
+        return {"status": "ready", "service": "firefly", "cpp_core_loaded": True}
 
     @app.get("/metrics")
     def metrics() -> Response:
@@ -99,6 +153,15 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             lines.append(
                 f'firefly_http_requests_total{{method="{method}",path="{path}",status="{status}"}} {count}'
             )
+        lines.extend(
+            [
+                "# HELP firefly_http_request_duration_seconds Request latency by path.",
+                "# TYPE firefly_http_request_duration_seconds summary",
+            ]
+        )
+        for path in sorted(latency_count):
+            lines.append(f'firefly_http_request_duration_seconds_sum{{path="{path}"}} {latency_sum[path]:.6f}')
+            lines.append(f'firefly_http_request_duration_seconds_count{{path="{path}"}} {latency_count[path]}')
         return Response("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")
 
     @app.get("/api/capabilities")
