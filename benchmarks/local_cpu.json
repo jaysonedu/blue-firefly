@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T20:39:36.008212+00:00",
+  "generated_at": "2026-12-31T21:14:00.294487+00:00",
   "quick": false,
   "host": {
     "hostname": "DESKTOP-QP1165A",
@@ -10,8 +10,8 @@
     "python": "3.12.3",
     "machine": "AMD64",
     "cpu_name": "13th Gen Intel(R) Core(TM) i7-1365U",
-    "ram_gb": 16,
-    "cuda": false
+    "cuda": false,
+    "ram_gb": 15.3
   },
   "collectives": [
     {
@@ -21,8 +21,8 @@
       "elements": 1048576,
       "tensor_bytes": 4194304,
       "repeats": 5,
-      "wall_time_us_median": 13784.1,
-      "wall_time_us_min": 13022.6,
+      "wall_time_us_median": 16968.1,
+      "wall_time_us_min": 14587.5,
       "simulated_time_us": 31.711182222222217,
       "algbw_gbps": 132.26577207395192,
       "busbw_gbps": 231.46510112941587,
@@ -36,8 +36,8 @@
       "elements": 1048576,
       "tensor_bytes": 4194304,
       "repeats": 5,
-      "wall_time_us_median": 16461.5,
-      "wall_time_us_min": 13668.5,
+      "wall_time_us_median": 12838.7,
+      "wall_time_us_min": 11338.2,
       "simulated_time_us": 22.911182222222223,
       "algbw_gbps": 183.06798659790772,
       "busbw_gbps": 320.3689765463385,
@@ -51,8 +51,8 @@
       "elements": 1048576,
       "tensor_bytes": 4194304,
       "repeats": 5,
-      "wall_time_us_median": 24179.6,
-      "wall_time_us_min": 21799.0,
+      "wall_time_us_median": 22774.9,
+      "wall_time_us_min": 21378.0,
       "simulated_time_us": 31.711182222222217,
       "algbw_gbps": 132.26577207395192,
       "busbw_gbps": 231.46510112941587,
@@ -66,8 +66,8 @@
       "elements": 1048576,
       "tensor_bytes": 4194304,
       "repeats": 5,
-      "wall_time_us_median": 5549.1,
-      "wall_time_us_min": 5090.2,
+      "wall_time_us_median": 5643.9,
+      "wall_time_us_min": 5045.7,
       "simulated_time_us": 15.85559111111111,
       "algbw_gbps": 264.5315441479038,
       "busbw_gbps": 231.4651011294158,
@@ -81,8 +81,8 @@
       "elements": 1048576,
       "tensor_bytes": 4194304,
       "repeats": 5,
-      "wall_time_us_median": 6025.6,
-      "wall_time_us_min": 5880.2,
+      "wall_time_us_median": 6339.1,
+      "wall_time_us_min": 5649.8,
       "simulated_time_us": 15.85559111111111,
       "algbw_gbps": 264.5315441479038,
       "busbw_gbps": 231.4651011294158,
@@ -96,8 +96,8 @@
       "elements": 1048576,
       "tensor_bytes": 4194304,
       "repeats": 5,
-      "wall_time_us_median": 13514.9,
-      "wall_time_us_min": 9923.2,
+      "wall_time_us_median": 10030.9,
+      "wall_time_us_min": 8753.3,
       "simulated_time_us": 15.85559111111111,
       "algbw_gbps": 264.5315441479038,
       "busbw_gbps": 231.4651011294158,
@@ -111,65 +111,65 @@
     "kernels": [
       {
         "id": "vector_add",
-        "gflops": 0.2650328581538773,
-        "bandwidth_gbps": 3.180394297846527,
-        "time_ms": 0.9891,
+        "gflops": 0.2798590797480517,
+        "bandwidth_gbps": 3.3583089569766202,
+        "time_ms": 0.9367,
         "verified": true
       },
       {
         "id": "gemm_naive",
-        "gflops": 8.669300691270697,
-        "bandwidth_gbps": 0.13545782330110465,
-        "time_ms": 13.0629,
+        "gflops": 9.399897738968757,
+        "bandwidth_gbps": 0.14687340217138684,
+        "time_ms": 12.0476,
         "verified": true
       },
       {
         "id": "gemm_tiled",
-        "gflops": 38.11720228879165,
-        "bandwidth_gbps": 0.5955812857623696,
-        "time_ms": 2.971,
+        "gflops": 43.28652549499274,
+        "bandwidth_gbps": 0.6763519608592615,
+        "time_ms": 2.6162,
         "verified": true
       },
       {
         "id": "gemm_blocked",
-        "gflops": 42.513029506719725,
-        "bandwidth_gbps": 0.6642660860424957,
-        "time_ms": 2.6638,
+        "gflops": 51.993116936779764,
+        "bandwidth_gbps": 0.8123924521371838,
+        "time_ms": 2.1781,
         "verified": true
       },
       {
         "id": "rmsnorm",
-        "gflops": 0.8043694384780607,
-        "bandwidth_gbps": 1.610309911015649,
-        "time_ms": 1.3036,
+        "gflops": 0.8633097315988802,
+        "bandwidth_gbps": 1.7283056150172897,
+        "time_ms": 1.2146,
         "verified": true
       },
       {
         "id": "softmax",
-        "gflops": 0.750483824792442,
-        "bandwidth_gbps": 1.2007741196679071,
-        "time_ms": 1.7465,
+        "gflops": 1.063982466109262,
+        "bandwidth_gbps": 1.7023719457748194,
+        "time_ms": 1.2319,
         "verified": true
       },
       {
         "id": "adamw",
-        "gflops": 2.619344524380496,
-        "bandwidth_gbps": 4.8894431121769255,
-        "time_ms": 1.5012,
+        "gflops": 3.011995404059747,
+        "bandwidth_gbps": 5.622391420911528,
+        "time_ms": 1.3055,
         "verified": true
       },
       {
         "id": "attn_naive",
-        "gflops": 1.6488812607271026,
-        "bandwidth_gbps": 0.1533843033234514,
-        "time_ms": 1.2818,
+        "gflops": 1.9106273729886096,
+        "bandwidth_gbps": 0.17773277888266137,
+        "time_ms": 1.1062,
         "verified": true
       },
       {
         "id": "attn_flash",
-        "gflops": 1.5038679379536075,
-        "bandwidth_gbps": 0.09326312793510744,
-        "time_ms": 1.4054,
+        "gflops": 1.7645149440641175,
+        "bandwidth_gbps": 0.10942728335281349,
+        "time_ms": 1.1978,
         "verified": true
       }
     ]
@@ -182,8 +182,19 @@
       "param_count": 531968,
       "shard_param_count": 531968,
       "steps": 8,
-      "avg_step_time_us": 65218.27497635968,
-      "avg_tokens_per_second": 8028.786815698679,
+      "avg_step_time_us": 87528.3750356175,
+      "avg_tokens_per_second": 6783.787618783949,
+      "total_comm_bytes": 17022976
+    },
+    {
+      "strategy": "zero2",
+      "backend": "gloo",
+      "world_size": 2,
+      "param_count": 531968,
+      "shard_param_count": 265984,
+      "steps": 8,
+      "avg_step_time_us": 83858.38751564734,
+      "avg_tokens_per_second": 6553.2021321659395,
       "total_comm_bytes": 17022976
     },
     {
@@ -193,8 +204,8 @@
       "param_count": 531968,
       "shard_param_count": 265984,
       "steps": 8,
-      "avg_step_time_us": 94351.0000652168,
-      "avg_tokens_per_second": 6144.962289190463,
+      "avg_step_time_us": 79873.97498800419,
+      "avg_tokens_per_second": 6831.954580964144,
       "total_comm_bytes": 25534464
     }
   ],
@@ -206,85 +217,37 @@
         "path": "/api/health",
         "status": 200,
         "repeats": 21,
-        "p50_ms": 5.870299879461527,
-        "p95_ms": 7.9604999627918005,
-        "min_ms": 4.983299877494574
+        "p50_ms": 4.037800012156367,
+        "p95_ms": 5.7703000493347645,
+        "min_ms": 3.3095998223870993
       },
       {
         "method": "GET",
         "path": "/api/ready",
         "status": 200,
         "repeats": 21,
-        "p50_ms": 5.795600125566125,
-        "p95_ms": 7.804000051692128,
-        "min_ms": 4.713399801403284
+        "p50_ms": 4.889899864792824,
+        "p95_ms": 6.41349982470274,
+        "min_ms": 3.9637999143451452
       },
       {
         "method": "POST",
         "path": "/api/collectives/run",
         "status": 200,
         "repeats": 21,
-        "p50_ms": 9.602300124242902,
-        "p95_ms": 20.509399939328432,
-        "min_ms": 6.616399856284261
+        "p50_ms": 6.83040008880198,
+        "p95_ms": 8.511800086125731,
+        "min_ms": 5.161300068721175
       },
       {
         "method": "POST",
         "path": "/api/inference/estimate",
         "status": 200,
         "repeats": 21,
-        "p50_ms": 8.863900089636445,
-        "p95_ms": 15.662700170651078,
-        "min_ms": 5.0749999936670065
+        "p50_ms": 5.1559999119490385,
+        "p95_ms": 6.572800222784281,
+        "min_ms": 4.0611999575048685
       }
     ]
-  },
-  "live_http": {
-    "base_url": "http://127.0.0.1:8080",
-    "transport": "uvicorn HTTP",
-    "endpoints": [
-      {
-        "method": "GET",
-        "path": "/api/health",
-        "status": 200,
-        "repeats": 31,
-        "p50_ms": 6.5988,
-        "p95_ms": 8.8498,
-        "min_ms": 1.7494
-      },
-      {
-        "method": "GET",
-        "path": "/api/ready",
-        "status": 200,
-        "repeats": 31,
-        "p50_ms": 5.5479,
-        "p95_ms": 9.2757,
-        "min_ms": 1.4136
-      },
-      {
-        "method": "POST",
-        "path": "/api/collectives/run",
-        "status": 200,
-        "repeats": 31,
-        "p50_ms": 7.7306,
-        "p95_ms": 16.3532,
-        "min_ms": 4.3682
-      },
-      {
-        "method": "POST",
-        "path": "/api/inference/estimate",
-        "status": 200,
-        "repeats": 31,
-        "p50_ms": 4.6387,
-        "p95_ms": 6.3236,
-        "min_ms": 3.3161
-      }
-    ]
-  },
-  "suites": {
-    "pytest_passed": 67,
-    "pytest_seconds": 45.05,
-    "ctest_passed": 7,
-    "ctest_seconds": 1.4
   }
 }
