@@ -35,6 +35,8 @@ A prefix-cache hit rate `h` skips prefill for `h · prompt_tokens`. Uncached que
 
 Colocated serving runs prefill and decode on the same tensor-parallel group. Disaggregated serving bills `prefill_gpus + decode_gpus` and sizes each phase on its own pool, so a wider prefill pool can cut TTFT without changing decode TPOT.
 
+After prefill, the prompt KV cache moves to the decode pool. Transfer bytes are `batch · transfer_tokens · kv_bytes_per_token`, where `transfer_tokens` is the uncached suffix when a prefix cache hits. The copy uses the topology link between the pools and stripes across `min(prefill_gpus, decode_gpus)` NICs. TTFT includes this transfer; TPOT does not.
+
 ```powershell
 firefly infer --paged-kv --continuous-batching --speculative-tokens 4 --prefix-hit-rate 0.5 --disaggregated --prefill-gpus 8 --decode-gpus 4
 ```
