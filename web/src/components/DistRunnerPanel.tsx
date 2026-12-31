@@ -3,7 +3,16 @@ import { Cpu, Play } from "lucide-react";
 import type { DistRunResult } from "../types";
 import { TimelineTrace } from "./TimelineTrace";
 
+export interface DistOptions {
+  grad_accum_steps: number;
+  comm_dtype: "fp32" | "bf16";
+  zero1: boolean;
+  activation_checkpointing: boolean;
+}
+
 interface Props {
+  options: DistOptions;
+  setOptions: (o: DistOptions) => void;
   data: DistRunResult | null;
   running: boolean;
   onRun: () => void;
@@ -25,6 +34,8 @@ export const DistRunnerPanel: React.FC<Props> = ({
   setSteps,
   dModel,
   setDModel,
+  options,
+  setOptions,
 }) => {
   const renderLossChart = () => {
     if (!data || data.step_metrics.length === 0) return null;
@@ -167,7 +178,7 @@ export const DistRunnerPanel: React.FC<Props> = ({
             <input
               type="range"
               min={3}
-              max={16}
+              max={40}
               value={steps}
               onChange={(e) => setSteps(Number(e.target.value))}
             />
@@ -183,6 +194,30 @@ export const DistRunnerPanel: React.FC<Props> = ({
               <option value={256}>256 (Heavy Gradient Sync)</option>
             </select>
           </div>
+        </div>
+
+        <div className="toggle-grid">
+          <label className="toggle-row">
+            <span>Gradient accumulation</span>
+            <select value={options.grad_accum_steps} onChange={(e) => setOptions({ ...options, grad_accum_steps: Number(e.target.value) })}>
+              {[1, 2, 4, 8].map((n) => <option key={n} value={n}>{n} micro-batch{n > 1 ? "es" : ""}</option>)}
+            </select>
+          </label>
+          <label className="toggle-row">
+            <span>Gradient compression</span>
+            <select value={options.comm_dtype} onChange={(e) => setOptions({ ...options, comm_dtype: e.target.value as DistOptions["comm_dtype"] })}>
+              <option value="fp32">FP32</option>
+              <option value="bf16">BF16 (half the traffic)</option>
+            </select>
+          </label>
+          <label className="toggle-row">
+            <span>ZeRO-1 optimizer sharding</span>
+            <input type="checkbox" checked={options.zero1} onChange={(e) => setOptions({ ...options, zero1: e.target.checked })} />
+          </label>
+          <label className="toggle-row">
+            <span>Activation checkpointing</span>
+            <input type="checkbox" checked={options.activation_checkpointing} onChange={(e) => setOptions({ ...options, activation_checkpointing: e.target.checked })} />
+          </label>
         </div>
       </div>
 

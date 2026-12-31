@@ -3,28 +3,37 @@ import {
   Activity,
   Cpu,
   Flame,
+  FlaskConical,
+  Gauge,
   Layers,
   Network,
   Play,
   Radio,
+  Sparkles,
   Zap,
 } from "lucide-react";
 import { getJson, postJson } from "./api";
-import { DistRunnerPanel } from "./components/DistRunnerPanel";
+import { DistRunnerPanel, type DistOptions } from "./components/DistRunnerPanel";
+import { InferencePanel } from "./components/InferencePanel";
+import { KernelLabPanel } from "./components/KernelLabPanel";
 import { MemoryBreakdownView } from "./components/MemoryBreakdown";
+import { PlannerPanel } from "./components/PlannerPanel";
 import { ScalingRoofline } from "./components/ScalingRoofline";
 import { TimelineTrace } from "./components/TimelineTrace";
 import { TopologyCanvas } from "./components/TopologyCanvas";
 import type {
   BandwidthSweepResult,
+  ClusterConfig,
   ClusterPreset,
   CollectiveAlgo,
+  ModelPreset,
+  PlanCandidate,
   CollectiveRunResult,
   DistRunResult,
   TrainingSimResult,
 } from "./types";
 
-type TabId = "collectives" | "parallelism" | "pytorch_ddp";
+type TabId = "collectives" | "parallelism" | "planner" | "inference" | "kernels" | "pytorch_ddp";
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>("collectives");
@@ -62,7 +71,13 @@ export const App: React.FC = () => {
 
   // Live PyTorch DDP controls
   const [distWorld, setDistWorld] = useState(2);
-  const [distSteps, setDistSteps] = useState(6);
+  const [distSteps, setDistSteps] = useState(20);
+  const [distOptions, setDistOptions] = useState<DistOptions>({
+    grad_accum_steps: 1,
+    comm_dtype: "fp32",
+    zero1: false,
+    activation_checkpointing: false,
+  });
   const [distDModel, setDistDModel] = useState(128);
   const [distData, setDistData] = useState<DistRunResult | null>(null);
   const [runningDist, setRunningDist] = useState(false);
@@ -113,7 +128,8 @@ export const App: React.FC = () => {
       strat = strategy,
       ckpt = actCheckpoint,
       ovlp = overlapComm,
-      a = algo
+      a = algo,
+      shape?: { num_layers: number; hidden_dim: number; num_heads: number }
     ) => {
       setLoadingSim(true);
       setErrorMsg(null);
@@ -124,6 +140,7 @@ export const App: React.FC = () => {
           intra_node_link: intra,
           inter_node_link: inter,
           model_params_billions: paramsB,
+          ...shape,
           dp_size: dp,
           tp_size: tp,
           pp_size: pp,
@@ -155,8 +172,9 @@ export const App: React.FC = () => {
         seq_len: 64,
         model_dim: distDModel,
         layers: 2,
-        lr: 1e-3,
+        lr: 3e-3,
         backend: "auto",
+        ...distOptions,
       });
       setDistData(result);
     } catch (err) {
@@ -177,6 +195,29 @@ export const App: React.FC = () => {
     void runCollectiveAndSweep();
     void runTrainingSim();
   }, []);
+
+  const cluster: ClusterConfig = {
+    gpu_sku: gpuSku,
+    gpus_per_node: gpusPerNode,
+    intra_node_link: intraLink,
+    inter_node_link: interLink,
+  };
+
+  const inspectPlan = (c: PlanCandidate, model: ModelPreset) => {
+    setModelParamsB(model.params_b);
+    setDpSize(c.dp_size);
+    setTpSize(c.tp_size);
+    setPpSize(c.pp_size);
+    setNumMicroBatches(c.num_micro_batches);
+    setStrategy(c.strategy);
+    setActCheckpoint(c.activation_checkpointing);
+    setActiveTab("parallelism");
+    void runTrainingSim(
+      gpusPerNode, gpuSku, intraLink, interLink, model.params_b, c.dp_size, c.tp_size, c.pp_size,
+      c.num_micro_batches, c.strategy, c.activation_checkpointing, overlapComm, algo,
+      { num_layers: model.layers, hidden_dim: model.hidden, num_heads: model.heads },
+    );
+  };
 
   const applyPreset = (presetId: string) => {
     setSelectedPresetId(presetId);
@@ -429,6 +470,15 @@ export const App: React.FC = () => {
             >
               <Cpu size={15} /> Live PyTorch DDP Runner
             </button>
+            <button className={`tab-btn ${activeTab === "planner" ? "active" : ""}`} onClick={() => setActiveTab("planner")}>
+              <Sparkles size={15} /> Planner
+            </button>
+            <button className={`tab-btn ${activeTab === "inference" ? "active" : ""}`} onClick={() => setActiveTab("inference")}>
+              <Gauge size={15} /> Inference
+            </button>
+            <button className={`tab-btn ${activeTab === "kernels" ? "active" : ""}`} onClick={() => setActiveTab("kernels")}>
+              <FlaskConical size={15} /> Kernel Lab
+            </button>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -542,6 +592,10 @@ export const App: React.FC = () => {
           </>
         )}
 
+        {activeTab === "planner" && <PlannerPanel cluster={cluster} onApply={inspectPlan} />}
+        {activeTab === "inference" && <InferencePanel cluster={cluster} />}
+        {activeTab === "kernels" && <KernelLabPanel />}
+
         {activeTab === "pytorch_ddp" && (
           <DistRunnerPanel
             data={distData}
@@ -553,6 +607,8 @@ export const App: React.FC = () => {
             setSteps={setDistSteps}
             dModel={distDModel}
             setDModel={setDistDModel}
+            options={distOptions}
+            setOptions={setDistOptions}
           />
         )}
       </main>
