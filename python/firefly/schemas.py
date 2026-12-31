@@ -112,3 +112,37 @@ class KernelSuiteRequest(BaseModel):
     cols: int = Field(default=4096, ge=16, le=8192)
     iterations: int = Field(default=10, ge=1, le=100)
     prefer_cuda: bool = True
+
+
+class _ClusterRequest(BaseModel):
+    gpu_sku: GpuSkuName = "H100_SXM5_80GB"
+    gpus_per_node: int = Field(default=8, ge=1, le=72)
+    intra_node_link: InterconnectName = "NVLink4"
+    inter_node_link: InterconnectName = "InfiniBandNDR"
+    model_params_billions: float = Field(default=70.6, gt=0.01, le=2000.0)
+    num_layers: int = Field(default=80, ge=1, le=256)
+    hidden_dim: int = Field(default=8192, ge=64, le=32768)
+    num_heads: int = Field(default=64, ge=1, le=256)
+    usd_per_gpu_hour: float | None = Field(default=None, gt=0.0, le=100.0)
+
+
+class PlanRequest(_ClusterRequest):
+    num_gpus: int = Field(default=64, ge=1, le=512)
+    seq_len: int = Field(default=4096, ge=128, le=131072)
+    global_batch_size: int = Field(default=512, ge=1, le=65536)
+    max_pp: int = Field(default=16, ge=1, le=64)
+    memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
+    train_tokens_billions: float = Field(default=2000.0, gt=0.0, le=1e6)
+    top_k: int = Field(default=10, ge=1, le=50)
+
+
+class InferenceRequest(_ClusterRequest):
+    num_kv_heads: int = Field(default=8, ge=1, le=256)
+    tp_size: int = Field(default=4, ge=1, le=64)
+    weight_dtype: Literal["bf16", "fp8", "int4"] = "bf16"
+    kv_dtype: Literal["bf16", "fp8"] = "bf16"
+    batch_size: int = Field(default=32, ge=1, le=4096)
+    prompt_tokens: int = Field(default=2048, ge=1, le=131072)
+    output_tokens: int = Field(default=512, ge=1, le=32768)
+    tpot_slo_ms: float = Field(default=50.0, gt=0.0, le=10000.0)
+    memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
