@@ -10,3 +10,5 @@ Every HTTP response carries `X-Request-ID`. Clients may supply the header; other
 $env:FIREFLY_CORS_ORIGINS = "https://observatory.example"
 firefly serve --host 0.0.0.0 --port 8080
 ```
+
+`FIREFLY_RATE_LIMIT_PER_MIN` defaults to `0` (disabled). A positive value caps non-probe requests per client IP and returns 429 with `Retry-After: 60`. `FIREFLY_MAX_BODY_BYTES` defaults to 1,000,000 and returns 413 for larger `Content-Length` values.
