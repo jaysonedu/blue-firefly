@@ -33,6 +33,27 @@ def test_request_id_is_echoed() -> None:
     assert resp.headers["X-Request-ID"] == "resume-bench-1"
 
 
+def test_json_log_formatter() -> None:
+    import logging
+
+    from firefly.logging_setup import JsonFormatter
+
+    record = logging.LogRecord("firefly.api", logging.INFO, __file__, 1, "ready", (), None)
+    payload = json.loads(JsonFormatter().format(record))
+    assert payload["level"] == "INFO"
+    assert payload["message"] == "ready"
+    assert payload["logger"] == "firefly.api"
+
+
+def test_request_timeout(monkeypatch) -> None:
+    monkeypatch.setenv("FIREFLY_REQUEST_TIMEOUT_S", "0.000001")
+    timed = TestClient(create_app())
+    resp = timed.post("/api/collectives/run", json={"world_size": 8, "num_elements": 1_048_576})
+    assert resp.status_code == 504
+    assert resp.json()["detail"] == "request timed out"
+    assert resp.headers["X-Request-ID"]
+
+
 def test_rate_limit_and_body_limit(monkeypatch) -> None:
     monkeypatch.setenv("FIREFLY_RATE_LIMIT_PER_MIN", "2")
     monkeypatch.setenv("FIREFLY_MAX_BODY_BYTES", "32")
