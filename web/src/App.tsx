@@ -597,7 +597,9 @@ export const App: React.FC = () => {
                 <div className="kpi-value" style={{ color: trainingSim.pipeline_bubble_fraction > 0.2 ? "var(--amber)" : "var(--emerald)" }}>
                   {(trainingSim.pipeline_bubble_fraction * 100).toFixed(1)}%
                 </div>
-                <div className="kpi-sub">(PP−1) / (M+PP−1)</div>
+                <div className="kpi-sub">
+                  {trainingSim.pipeline_schedule === "1F1B" ? "(PP−1) / (M+PP−1)" : "idle fraction from the scheduled trace"}
+                </div>
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">Roofline Regime</div>
@@ -618,7 +620,7 @@ export const App: React.FC = () => {
 
             <TimelineTrace
               events={trainingSim.trace_events}
-              title="3D Parallelism 1F1B & Backward-Comm Overlap Trace"
+              title={`3D Parallelism ${trainingSim.pipeline_schedule} & Backward-Comm Overlap Trace`}
               subtitle={`DP=${dpSize} × TP=${tpSize} × PP=${ppSize} · ${modelParamsB}B params · ${strategy}`}
             />
 
