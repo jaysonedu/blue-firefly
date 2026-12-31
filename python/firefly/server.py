@@ -38,6 +38,7 @@ from .inference import estimate_inference
 from .sequence_parallel import estimate_sequence_parallel
 from .lora import estimate_lora
 from .moe import estimate_expert_parallel
+from .fp8_training import estimate_fp8_training
 from .hsdp import estimate_hsdp
 from .offload import estimate_offload
 from .planner import MODEL_PRESETS, plan_parallelism
@@ -55,6 +56,7 @@ from .schemas import (
     LoraRequest,
     KernelSuiteRequest,
     MoeRequest,
+    Fp8TrainingRequest,
     HsdpRequest,
     OffloadRequest,
     PlanRequest,
@@ -278,6 +280,13 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     @app.post("/api/inference/estimate")
     def api_inference(req: InferenceRequest) -> dict[str, Any]:
         return estimate_inference(req)
+
+    @app.post("/api/fp8-training/estimate")
+    def api_fp8_training(req: Fp8TrainingRequest) -> dict[str, Any]:
+        try:
+            return estimate_fp8_training(req)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/hsdp/estimate")
     def api_hsdp(req: HsdpRequest) -> dict[str, Any]:
