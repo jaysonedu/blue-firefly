@@ -21,8 +21,60 @@ def _median(values: list[float]) -> float:
     return float(statistics.median(values)) if values else 0.0
 
 
+def _cpu_name() -> str:
+    if platform.system() == "Windows":
+        try:
+            import winreg
+
+            key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0")
+            name, _ = winreg.QueryValueEx(key, "ProcessorNameString")
+            return str(name).strip()
+        except OSError:
+            pass
+    return platform.processor()
+
+
+def _ram_gb() -> float | None:
+    if platform.system() == "Windows":
+        try:
+            import ctypes
+
+            class MemoryStatusEx(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            status = MemoryStatusEx()
+            status.dwLength = ctypes.sizeof(MemoryStatusEx)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return round(status.ullTotalPhys / (1024**3), 1)
+        except (AttributeError, OSError, ValueError):
+            return None
+    try:
+        pages = os.sysconf("SC_PHYS_PAGES")
+        page_size = os.sysconf("SC_PAGE_SIZE")
+        return round((pages * page_size) / (1024**3), 1)
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
 def _host_info() -> dict[str, Any]:
-    return {
+    cuda = False
+    try:
+        import torch
+
+        cuda = bool(torch.cuda.is_available())
+    except Exception:
+        cuda = False
+    info: dict[str, Any] = {
         "hostname": platform.node(),
         "system": platform.system(),
         "release": platform.release(),
@@ -30,7 +82,13 @@ def _host_info() -> dict[str, Any]:
         "cpu_count": os.cpu_count(),
         "python": platform.python_version(),
         "machine": platform.machine(),
+        "cpu_name": _cpu_name(),
+        "cuda": cuda,
     }
+    ram_gb = _ram_gb()
+    if ram_gb is not None:
+        info["ram_gb"] = ram_gb
+    return info
 
 
 def _time_collective(op: str, algorithm: str, world_size: int, elements: int, repeats: int) -> dict[str, Any]:
@@ -180,6 +238,10 @@ def run_benchmarks(
         "host": _host_info(),
         "collectives": collectives,
         "kernels": _time_kernels(gemm_dim, kernel_iters),
-        "distributed": [_time_distributed("ddp", dist_steps), _time_distributed("fsdp", dist_steps)],
+        "distributed": [
+            _time_distributed("ddp", dist_steps),
+            _time_distributed("zero2", dist_steps),
+            _time_distributed("fsdp", dist_steps),
+        ],
         "api": _time_api(api_n),
     }
