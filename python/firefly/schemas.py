@@ -189,6 +189,19 @@ class CheckpointRequest(BaseModel):
     async_write: bool = True
 
 
+class OffloadRequest(_ClusterRequest):
+    world_size: int = Field(default=8, ge=1, le=1024)
+    target: Literal["none", "cpu", "nvme"] = "cpu"
+    offload_gradients: bool = True
+    micro_batch_size: int = Field(default=1, ge=1, le=256)
+    seq_len: int = Field(default=4096, ge=16, le=131072)
+    cpu_bandwidth_gbps: float = Field(default=32.0, gt=0.1, le=256.0)
+    nvme_bandwidth_gbps: float = Field(default=7.0, gt=0.1, le=64.0)
+    nvme_resident_fraction: float = Field(default=0.1, gt=0.0, le=1.0)
+    compute_step_s: float = Field(default=1.5, gt=0.001, le=3600.0)
+    memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
+
+
 class LoraRequest(_ClusterRequest):
     num_kv_heads: int = Field(default=8, ge=1, le=256)
     ffn_dim: int = Field(default=0, ge=0, le=131072)
