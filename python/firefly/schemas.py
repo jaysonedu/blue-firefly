@@ -94,6 +94,11 @@ class DistRunRequest(BaseModel):
     batch_size: int = Field(default=8, ge=1, le=128)
     steps: int = Field(default=5, ge=1, le=50)
     lr: float = Field(default=1e-3, gt=0.0, le=1.0)
+    grad_accum_steps: int = Field(default=1, ge=1, le=16)
+    comm_dtype: Literal["fp32", "bf16"] = "fp32"
+    bucket_cap_mb: float = Field(default=25.0, gt=0.0, le=512.0)
+    zero1: bool = False
+    activation_checkpointing: bool = False
 
 
 class CudaBenchRequest(BaseModel):

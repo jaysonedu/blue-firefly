@@ -106,6 +106,11 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             batch_size=req.batch_size,
             steps=req.steps,
             lr=req.lr,
+            grad_accum_steps=req.grad_accum_steps,
+            comm_dtype=req.comm_dtype,
+            bucket_cap_mb=req.bucket_cap_mb,
+            zero1=req.zero1,
+            activation_checkpointing=req.activation_checkpointing,
         )
         try:
             return await asyncio.to_thread(run_distributed_ddp, cfg)
