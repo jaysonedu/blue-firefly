@@ -28,6 +28,17 @@ CollectiveAlgoName = Literal["RingAllReduce", "RecursiveHalvingDoubling"]
 ShardingStrategyName = Literal["DDP", "ZeRO1", "ZeRO2", "ZeRO3_FSDP"]
 
 
+class ClusterPreset(BaseModel):
+    id: str
+    label: str
+    world_size: int
+    gpus_per_node: int
+    gpu_sku: GpuSkuName
+    intra_node_link: InterconnectName
+    inter_node_link: InterconnectName
+    description: str
+
+
 class CollectiveRunRequest(BaseModel):
     world_size: int = Field(default=8, ge=1, le=64)
     num_elements: int = Field(default=262144, ge=1, le=16_777_216)

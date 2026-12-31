@@ -27,21 +27,21 @@ export const DistRunnerPanel: React.FC<Props> = ({
   setDModel,
 }) => {
   const renderLossChart = () => {
-    if (!data || data.steps.length === 0) return null;
+    if (!data || data.step_metrics.length === 0) return null;
     const W = 520;
     const H = 200;
     const pad = { l: 48, r: 16, t: 18, b: 30 };
-    const losses = data.steps.map((s) => s.loss);
+    const losses = data.step_metrics.map((s) => s.loss);
     const minL = Math.min(...losses) * 0.95;
     const maxL = Math.max(...losses) * 1.05;
     const span = Math.max(0.01, maxL - minL);
 
     const xOf = (i: number) =>
-      pad.l + (i / Math.max(1, data.steps.length - 1)) * (W - pad.l - pad.r);
+      pad.l + (i / Math.max(1, data.step_metrics.length - 1)) * (W - pad.l - pad.r);
     const yOf = (l: number) =>
       H - pad.b - ((l - minL) / span) * (H - pad.t - pad.b);
 
-    const path = data.steps
+    const path = data.step_metrics
       .map((s, i) => `${i === 0 ? "M" : "L"} ${xOf(i).toFixed(1)} ${yOf(s.loss).toFixed(1)}`)
       .join(" ");
 
@@ -53,7 +53,7 @@ export const DistRunnerPanel: React.FC<Props> = ({
             <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
               Backend: <strong className="mono">{data.backend.toUpperCase()}</strong> ·{" "}
               {data.param_count.toLocaleString()} params ·{" "}
-              {(data.grad_tensor_bytes / (1024 * 1024)).toFixed(2)} MiB gradient sync/step
+              {(data.total_comm_bytes / data.step_metrics.length / (1024 * 1024)).toFixed(2)} MiB gradient sync/step
             </div>
           </div>
           <span className="badge badge-ok">Real OS Multi-Process DDP</span>
@@ -73,10 +73,10 @@ export const DistRunnerPanel: React.FC<Props> = ({
             );
           })}
           <path d={path} fill="none" stroke="#10b981" strokeWidth={2.5} />
-          {data.steps.map((s, i) => (
+          {data.step_metrics.map((s, i) => (
             <g key={s.step}>
               <circle cx={xOf(i)} cy={yOf(s.loss)} r={4} fill="#10b981">
-                <title>{`Step ${s.step}: loss=${s.loss.toFixed(4)}, step=${s.step_ms.toFixed(1)}ms, comm=${s.comm_ms.toFixed(1)}ms`}</title>
+                <title>{`Step ${s.step}: loss=${s.loss.toFixed(4)}, step=${(s.step_time_us / 1000).toFixed(1)}ms, comm=${(s.comm_us / 1000).toFixed(1)}ms`}</title>
               </circle>
               <text x={xOf(i)} y={H - 10} fill="#64748b" fontSize={10} textAnchor="middle">
                 s{s.step}
@@ -89,12 +89,13 @@ export const DistRunnerPanel: React.FC<Props> = ({
   };
 
   const renderStepBreakdown = () => {
-    if (!data || data.steps.length === 0) return null;
-    const avgFwd = data.steps.reduce((a, s) => a + s.fwd_ms, 0) / data.steps.length;
-    const avgBwd = data.steps.reduce((a, s) => a + s.bwd_ms, 0) / data.steps.length;
-    const avgComm = data.steps.reduce((a, s) => a + s.comm_ms, 0) / data.steps.length;
-    const avgOpt = data.steps.reduce((a, s) => a + s.opt_ms, 0) / data.steps.length;
-    const avgTokSec = data.steps.reduce((a, s) => a + s.tokens_per_sec, 0) / data.steps.length;
+    if (!data || data.step_metrics.length === 0) return null;
+    const n = data.step_metrics.length;
+    const avgFwd = data.step_metrics.reduce((a, s) => a + s.forward_us, 0) / n / 1000;
+    const avgBwd = data.step_metrics.reduce((a, s) => a + s.backward_us, 0) / n / 1000;
+    const avgComm = data.avg_comm_time_us / 1000;
+    const avgOpt = data.step_metrics.reduce((a, s) => a + s.optimizer_us, 0) / n / 1000;
+    const avgTokSec = data.avg_tokens_per_second;
 
     return (
       <div className="card">

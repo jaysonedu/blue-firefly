@@ -9,6 +9,7 @@ import {
   Radio,
   Zap,
 } from "lucide-react";
+import { getJson, postJson } from "./api";
 import { DistRunnerPanel } from "./components/DistRunnerPanel";
 import { MemoryBreakdownView } from "./components/MemoryBreakdown";
 import { ScalingRoofline } from "./components/ScalingRoofline";
@@ -71,36 +72,23 @@ export const App: React.FC = () => {
       setErrorMsg(null);
       try {
         const elements = Math.max(ws, Math.round((mb * 1024 * 1024) / 4));
+        const topology = {
+          world_size: ws,
+          gpus_per_node: gpn,
+          gpu_sku: sku,
+          intra_node_link: intra,
+          inter_node_link: inter,
+        };
         const [colRes, sweepRes] = await Promise.all([
-          fetch("/api/collectives/run", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              world_size: ws,
-              gpus_per_node: gpn,
-              gpu_sku: sku,
-              intra_node_link: intra,
-              inter_node_link: inter,
-              tensor_elements: Math.min(elements, 16_777_216),
-              algorithm: a,
-            }),
+          postJson<CollectiveRunResult>("/api/collectives/run", {
+            ...topology,
+            num_elements: Math.min(elements, 16_777_216),
+            algorithm: a,
           }),
-          fetch("/api/collectives/sweep", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              world_size: ws,
-              gpus_per_node: gpn,
-              gpu_sku: sku,
-              intra_node_link: intra,
-              inter_node_link: inter,
-            }),
-          }),
+          postJson<BandwidthSweepResult>("/api/collectives/sweep", topology),
         ]);
-        if (!colRes.ok) throw new Error((await colRes.json()).detail ?? "Collective failed");
-        if (!sweepRes.ok) throw new Error((await sweepRes.json()).detail ?? "Sweep failed");
-        setCollectiveData(await colRes.json());
-        setSweepData(await sweepRes.json());
+        setCollectiveData(colRes);
+        setSweepData(sweepRes);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : String(err));
       } finally {
@@ -112,7 +100,6 @@ export const App: React.FC = () => {
 
   const runTrainingSim = useCallback(
     async (
-      ws = worldSize,
       gpn = gpusPerNode,
       sku = gpuSku,
       intra = intraLink,
@@ -130,58 +117,47 @@ export const App: React.FC = () => {
       setLoadingSim(true);
       setErrorMsg(null);
       try {
-        const resp = await fetch("/api/training/simulate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            world_size: Math.max(ws, dp * tp * pp),
-            gpus_per_node: gpn,
-            gpu_sku: sku,
-            intra_node_link: intra,
-            inter_node_link: inter,
-            model_params_billions: paramsB,
-            dp_size: dp,
-            tp_size: tp,
-            pp_size: pp,
-            num_micro_batches: mbs,
-            strategy: strat,
-            collective_algo: a,
-            activation_checkpointing: ckpt,
-            mixed_precision_bf16: true,
-            overlap_comm_backward: ovlp,
-          }),
+        const result = await postJson<TrainingSimResult>("/api/simulation/step", {
+          gpus_per_node: gpn,
+          gpu_sku: sku,
+          intra_node_link: intra,
+          inter_node_link: inter,
+          model_params_billions: paramsB,
+          dp_size: dp,
+          tp_size: tp,
+          pp_size: pp,
+          num_micro_batches: mbs,
+          strategy: strat,
+          collective_algo: a,
+          activation_checkpointing: ckpt,
+          mixed_precision_bf16: true,
+          overlap_comm_backward: ovlp,
         });
-        if (!resp.ok) throw new Error((await resp.json()).detail ?? "Simulation failed");
-        setTrainingSim(await resp.json());
+        setTrainingSim(result);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : String(err));
       } finally {
         setLoadingSim(false);
       }
     },
-    [worldSize, gpusPerNode, gpuSku, intraLink, interLink, modelParamsB, dpSize, tpSize, ppSize, numMicroBatches, strategy, actCheckpoint, overlapComm, algo]
+    [gpusPerNode, gpuSku, intraLink, interLink, modelParamsB, dpSize, tpSize, ppSize, numMicroBatches, strategy, actCheckpoint, overlapComm, algo]
   );
 
   const runDistBenchmark = async () => {
     setRunningDist(true);
     setErrorMsg(null);
     try {
-      const resp = await fetch("/api/dist/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          world_size: distWorld,
-          steps: distSteps,
-          batch_size: 8,
-          seq_len: 64,
-          d_model: distDModel,
-          num_layers: 2,
-          lr: 1e-3,
-          backend: "auto",
-        }),
+      const result = await postJson<DistRunResult>("/api/dist/run", {
+        world_size: distWorld,
+        steps: distSteps,
+        batch_size: 8,
+        seq_len: 64,
+        model_dim: distDModel,
+        layers: 2,
+        lr: 1e-3,
+        backend: "auto",
       });
-      if (!resp.ok) throw new Error((await resp.json()).detail ?? "DDP run failed");
-      setDistData(await resp.json());
+      setDistData(result);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -190,12 +166,11 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    fetch("/api/health")
-      .then((r) => r.json())
-      .then((h) => {
-        setPresets(h.presets ?? []);
-        setCudaCompiled(Boolean(h.cuda_status?.cuda_compiled));
-        setTorchVersion(h.torch_version ?? "");
+    getJson<ClusterPreset[]>("/api/presets").then(setPresets).catch(() => {});
+    getJson<{ cuda_compiled: boolean; torch_version: string }>("/api/capabilities")
+      .then((caps) => {
+        setCudaCompiled(caps.cuda_compiled);
+        setTorchVersion(caps.torch_version);
       })
       .catch(() => {});
     void runCollectiveAndSweep();
@@ -214,7 +189,7 @@ export const App: React.FC = () => {
     const newDp = Math.max(1, Math.floor(p.world_size / Math.max(1, ppSize * tpSize)));
     setDpSize(newDp);
     void runCollectiveAndSweep(p.world_size, p.gpus_per_node, p.gpu_sku, p.intra_node_link, p.inter_node_link, algo, tensorMb);
-    void runTrainingSim(p.world_size, p.gpus_per_node, p.gpu_sku, p.intra_node_link, p.inter_node_link, modelParamsB, newDp, tpSize, ppSize, numMicroBatches, strategy, actCheckpoint, overlapComm, algo);
+    void runTrainingSim(p.gpus_per_node, p.gpu_sku, p.intra_node_link, p.inter_node_link, modelParamsB, newDp, tpSize, ppSize, numMicroBatches, strategy, actCheckpoint, overlapComm, algo);
   };
 
   return (
@@ -515,7 +490,7 @@ export const App: React.FC = () => {
                 <div className="kpi-value" style={{ color: "var(--cyan)" }}>
                   {trainingSim.mfu_percent.toFixed(1)}%
                 </div>
-                <div className="kpi-sub">{trainingSim.tokens_per_second.toLocaleString()} tok/s cluster</div>
+                <div className="kpi-sub">{Math.round(trainingSim.tokens_per_second).toLocaleString()} tok/s cluster</div>
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">Step Latency</div>

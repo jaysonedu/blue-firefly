@@ -139,13 +139,13 @@ export interface TrainingSimResult {
 export interface DistStepSummary {
   step: number;
   loss: number;
-  fwd_ms: number;
-  bwd_ms: number;
-  comm_ms: number;
-  opt_ms: number;
-  step_ms: number;
+  forward_us: number;
+  backward_us: number;
+  comm_us: number;
+  optimizer_us: number;
+  step_time_us: number;
   comm_bytes: number;
-  tokens_per_sec: number;
+  tokens_per_second: number;
 }
 
 export interface DistRunResult {
@@ -153,7 +153,11 @@ export interface DistRunResult {
   world_size: number;
   device: string;
   param_count: number;
-  grad_tensor_bytes: number;
-  steps: DistStepSummary[];
+  steps: number;
+  avg_step_time_us: number;
+  avg_comm_time_us: number;
+  avg_tokens_per_second: number;
+  total_comm_bytes: number;
+  step_metrics: DistStepSummary[];
   trace_events: TraceEvent[];
 }

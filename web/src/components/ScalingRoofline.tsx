@@ -75,10 +75,10 @@ export const ScalingRoofline: React.FC<Props> = ({ sweep, roofline }) => {
           {pts.map((p, i) => (
             <g key={p.bytes}>
               <circle cx={xOf(i)} cy={yOf(p.ring_busbw_gbps)} r={3.2} fill="#22d3ee">
-                <title>{`${formatSize(p.bytes)}: Ring ${p.ring_busbw_gbps} GB/s (${p.ring_time_us} us)`}</title>
+                <title>{`${formatSize(p.bytes)}: Ring ${p.ring_busbw_gbps.toFixed(1)} GB/s (${p.ring_time_us.toFixed(1)} us)`}</title>
               </circle>
               <circle cx={xOf(i)} cy={yOf(p.tree_busbw_gbps)} r={3.2} fill="#f59e0b">
-                <title>{`${formatSize(p.bytes)}: Tree ${p.tree_busbw_gbps} GB/s (${p.tree_time_us} us)`}</title>
+                <title>{`${formatSize(p.bytes)}: Tree ${p.tree_busbw_gbps.toFixed(1)} GB/s (${p.tree_time_us.toFixed(1)} us)`}</title>
               </circle>
               {i % 2 === 0 && (
                 <text x={xOf(i)} y={H - 12} fill="#64748b" fontSize={10} textAnchor="middle">
@@ -98,7 +98,10 @@ export const ScalingRoofline: React.FC<Props> = ({ sweep, roofline }) => {
     const W = 520;
     const H = 230;
     const pad = { l: 52, r: 20, t: 18, b: 36 };
-    const hbmBw = roofline.hbm_bandwidth_gbps ?? 2039; // GB/s -> TFLOP/s = AI * hbmBw / 1000
+    // ridge = peak (GFLOP/s) / bandwidth (GB/s), so bandwidth follows from the ridge point.
+    const hbmBw =
+      roofline.hbm_bandwidth_gbps ??
+      (roofline.peak_tflops * 1000) / Math.max(1e-6, roofline.ridge_point_flop_per_byte);
     const peak = Math.max(10, roofline.peak_tflops);
 
     const minX = 1;
