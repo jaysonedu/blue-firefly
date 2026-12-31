@@ -12,6 +12,7 @@ from .engine import run_collective, run_kernels, simulate_training
 from .checkpoint import estimate_checkpoint
 from .context_parallel import estimate_context_parallel
 from .inference import estimate_inference
+from .sequence_parallel import estimate_sequence_parallel
 from .lora import estimate_lora
 from .moe import estimate_expert_parallel
 from .planner import MODEL_PRESETS, plan_parallelism
@@ -22,6 +23,7 @@ from .schemas import (
     KernelSuiteRequest,
     CheckpointRequest,
     ContextParallelRequest,
+    SequenceParallelRequest,
     MoeRequest,
     PlanRequest,
     TrainingSimRequest,
@@ -116,6 +118,12 @@ def main() -> None:
     cp_p.add_argument("--seq-len", type=int, default=32768)
     cp_p.add_argument("--gpu", default="H100_SXM5_80GB")
 
+    sp_p = sub.add_parser("sequence-parallel", help="Estimate Megatron sequence-parallel activation sharding")
+    sp_p.add_argument("--tp", type=int, default=8)
+    sp_p.add_argument("--seq-len", type=int, default=8192)
+    sp_p.add_argument("--gpu", default="H100_SXM5_80GB")
+    sp_p.add_argument("--no-sp", action="store_true", help="price tensor parallel without sequence sharding")
+
     lora_p = sub.add_parser("lora", help="Estimate LoRA or QLoRA training memory")
     lora_p.add_argument("--model", default="llama3-70b", choices=sorted(MODEL_PRESETS))
     lora_p.add_argument("--rank", type=int, default=16)
@@ -201,6 +209,14 @@ def main() -> None:
             seq_len=args.seq_len,
         )
         print(json.dumps(estimate_context_parallel(req), indent=2))
+    elif args.command == "sequence-parallel":
+        req = SequenceParallelRequest(
+            gpu_sku=args.gpu,
+            tensor_parallel=args.tp,
+            sequence_parallel=not args.no_sp,
+            seq_len=args.seq_len,
+        )
+        print(json.dumps(estimate_sequence_parallel(req), indent=2))
     elif args.command == "lora":
         req = LoraRequest(
             gpu_sku=args.gpu,

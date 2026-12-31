@@ -29,6 +29,7 @@ from dataclasses import asdict
 from .checkpoint import estimate_checkpoint
 from .context_parallel import estimate_context_parallel
 from .inference import estimate_inference
+from .sequence_parallel import estimate_sequence_parallel
 from .lora import estimate_lora
 from .moe import estimate_expert_parallel
 from .planner import MODEL_PRESETS, plan_parallelism
@@ -41,6 +42,7 @@ from .schemas import (
     DistRunRequest,
     CheckpointRequest,
     ContextParallelRequest,
+    SequenceParallelRequest,
     InferenceRequest,
     LoraRequest,
     KernelSuiteRequest,
@@ -194,6 +196,13 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     def api_context_parallel(req: ContextParallelRequest) -> dict[str, Any]:
         try:
             return estimate_context_parallel(req)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/sequence-parallel/estimate")
+    def api_sequence_parallel(req: SequenceParallelRequest) -> dict[str, Any]:
+        try:
+            return estimate_sequence_parallel(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
