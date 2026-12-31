@@ -54,6 +54,8 @@ def main() -> None:
     sim_p.add_argument("--tp", type=int, default=1)
     sim_p.add_argument("--pp", type=int, default=2)
     sim_p.add_argument("--strategy", default="ZeRO2", choices=["DDP", "ZeRO1", "ZeRO2", "ZeRO3_FSDP"])
+    sim_p.add_argument("--schedule", default="1F1B", choices=["GPipe", "1F1B", "Interleaved1F1B"])
+    sim_p.add_argument("--virtual-stages", type=int, default=1)
     sim_p.add_argument("--gpu", default="H100_SXM5_80GB")
 
     ddp_p = sub.add_parser("ddp", help="Run a real multi-process PyTorch DDP micro-Transformer")
@@ -104,6 +106,8 @@ def main() -> None:
                 tp_size=args.tp,
                 pp_size=args.pp,
                 strategy=args.strategy,
+                pipeline_schedule=args.schedule,
+                virtual_pipeline_stages=args.virtual_stages,
                 gpu_sku=args.gpu,
             )
         )

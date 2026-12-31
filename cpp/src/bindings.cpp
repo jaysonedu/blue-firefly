@@ -4,6 +4,7 @@
 #include "firefly/collectives.hpp"
 #include "firefly/cuda_backend.cuh"
 #include "firefly/memory_model.hpp"
+#include "firefly/pipeline.hpp"
 #include "firefly/profiler.hpp"
 #include "firefly/topology.hpp"
 
@@ -45,6 +46,14 @@ PYBIND11_MODULE(_firefly_core, m) {
         .value("AllGather", firefly::CollectiveOp::AllGather)
         .value("ReduceScatter", firefly::CollectiveOp::ReduceScatter)
         .value("AllToAll", firefly::CollectiveOp::AllToAll);
+
+    py::enum_<firefly::PipelineSchedule>(m, "PipelineSchedule")
+        .value("GPipe", firefly::PipelineSchedule::GPipe)
+        .value("OneFOneB", firefly::PipelineSchedule::OneFOneB)
+        .value("Interleaved1F1B", firefly::PipelineSchedule::Interleaved1F1B);
+
+    m.def("parse_pipeline_schedule", &firefly::parse_pipeline_schedule);
+    m.def("pipeline_schedule_name", &firefly::pipeline_schedule_name);
 
     py::enum_<firefly::ShardingStrategy>(m, "ShardingStrategy")
         .value("DDP", firefly::ShardingStrategy::DDP)
@@ -177,7 +186,9 @@ PYBIND11_MODULE(_firefly_core, m) {
         .def_readwrite("collective_algo", &firefly::ParallelismConfig::collective_algo)
         .def_readwrite("activation_checkpointing", &firefly::ParallelismConfig::activation_checkpointing)
         .def_readwrite("mixed_precision_bf16", &firefly::ParallelismConfig::mixed_precision_bf16)
-        .def_readwrite("overlap_comm_backward", &firefly::ParallelismConfig::overlap_comm_backward);
+        .def_readwrite("overlap_comm_backward", &firefly::ParallelismConfig::overlap_comm_backward)
+        .def_readwrite("pipeline_schedule", &firefly::ParallelismConfig::pipeline_schedule)
+        .def_readwrite("virtual_pipeline_stages", &firefly::ParallelismConfig::virtual_pipeline_stages);
 
     py::class_<firefly::MemoryBreakdown>(m, "MemoryBreakdown")
         .def_readonly("strategy", &firefly::MemoryBreakdown::strategy)
@@ -213,6 +224,7 @@ PYBIND11_MODULE(_firefly_core, m) {
         .def_readonly("bubble_time_us", &firefly::TrainingStepSimulation::bubble_time_us)
         .def_readonly("total_step_time_us", &firefly::TrainingStepSimulation::total_step_time_us)
         .def_readonly("pipeline_bubble_fraction", &firefly::TrainingStepSimulation::pipeline_bubble_fraction)
+        .def_readonly("pipeline_schedule", &firefly::TrainingStepSimulation::pipeline_schedule)
         .def_readonly("mfu_percent", &firefly::TrainingStepSimulation::mfu_percent)
         .def_readonly("tokens_per_second", &firefly::TrainingStepSimulation::tokens_per_second)
         .def_readonly("trace_events", &firefly::TrainingStepSimulation::trace_events);
