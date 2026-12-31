@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Download } from "lucide-react";
+import { postRaw } from "../api";
 import type { TraceEvent } from "../types";
 
 interface Props {
@@ -40,11 +41,7 @@ export const TimelineTrace: React.FC<Props> = ({ events, title, subtitle }) => {
     if (events.length === 0) return;
     setExporting(true);
     try {
-      const resp = await fetch("/api/trace/export", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trace_events: events }),
-      });
+      const resp = await postRaw("/api/traces/chrome", { events });
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -52,6 +49,8 @@ export const TimelineTrace: React.FC<Props> = ({ events, title, subtitle }) => {
       a.download = "firefly_perfetto_trace.json";
       a.click();
       URL.revokeObjectURL(url);
+    } catch (err) {
+      window.alert(`Trace export failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setExporting(false);
     }
