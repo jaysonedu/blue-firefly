@@ -70,3 +70,24 @@ def test_real_gloo_fsdp_two_ranks() -> None:
     assert summary["total_comm_bytes"] > 0
     categories = {ev["category"] for ev in summary["trace_events"]}
     assert {"forward", "backward", "allgather", "reducescatter", "optimizer"}.issubset(categories)
+
+
+def test_real_gloo_zero2_two_ranks() -> None:
+    cfg = DistRunConfig(
+        world_size=2,
+        backend="gloo",
+        model_dim=64,
+        layers=2,
+        num_heads=4,
+        seq_len=16,
+        batch_size=4,
+        steps=2,
+        strategy="zero2",
+    )
+    summary = run_distributed_ddp(cfg)
+    assert summary["strategy"] == "zero2"
+    assert summary["comm_fused"] is True
+    assert summary["avg_step_time_us"] > 0.0
+    assert summary["total_comm_bytes"] > 0
+    categories = {ev["category"] for ev in summary["trace_events"]}
+    assert {"forward", "backward", "allgather", "reducescatter", "optimizer"}.issubset(categories)

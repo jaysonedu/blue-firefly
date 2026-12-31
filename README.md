@@ -18,7 +18,7 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 - Estimate hybrid sharded data parallel layouts that FSDP inside a replica group and AllReduce across groups.
 - Estimate FP8 training memory and throughput against a BF16 baseline.
 - Estimate sharded training memory, communication time, pipeline bubbles, and roofline performance.
-- Run a real multi-process PyTorch DDP or FSDP micro-Transformer with Gloo or NCCL and export Chrome trace JSON.
+- Run a real multi-process PyTorch DDP, ZeRO-2, or FSDP micro-Transformer with Gloo or NCCL and export Chrome trace JSON.
 - Explore simulation results and traces in the web observatory.
 - Build CUDA kernels optionally with a CUDA-enabled CMake toolchain, or run the CPU observatory in Docker as a non-root user with a readiness healthcheck.
 - Export Prometheus metrics for API liveness, readiness, request counts, and latency.
@@ -83,5 +83,5 @@ See [docs/architecture.md](docs/architecture.md) for the system design and [CONT
 - [Operations](docs/operations.md)
 - [Measured benchmarks](docs/benchmarks.md)
 - [Resume bullets](docs/resume.md)
-- [Live FSDP runner](docs/fsdp.md)
+- [Live FSDP and ZeRO-2 runner](docs/fsdp.md)
 - [Cloud GPU notes](docs/cloud_gpu_guide.md)

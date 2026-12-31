@@ -513,7 +513,7 @@ export const App: React.FC = () => {
               className={`tab-btn ${activeTab === "pytorch_ddp" ? "active" : ""}`}
               onClick={() => setActiveTab("pytorch_ddp")}
             >
-              <Cpu size={15} /> Live PyTorch DDP Runner
+              <Cpu size={15} /> Live PyTorch Distributed Runner
             </button>
             <button className={`tab-btn ${activeTab === "planner" ? "active" : ""}`} onClick={() => setActiveTab("planner")}>
               <Sparkles size={15} /> Planner

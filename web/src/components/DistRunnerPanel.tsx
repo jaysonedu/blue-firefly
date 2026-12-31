@@ -8,7 +8,7 @@ export interface DistOptions {
   comm_dtype: "fp32" | "bf16";
   zero1: boolean;
   activation_checkpointing: boolean;
-  strategy: "ddp" | "fsdp";
+  strategy: "ddp" | "zero2" | "fsdp";
 }
 
 interface Props {
@@ -61,14 +61,14 @@ export const DistRunnerPanel: React.FC<Props> = ({
       <div className="card">
         <div className="card-header">
           <div>
-            <h3 className="card-title">PyTorch DDP Convergence Curve</h3>
+            <h3 className="card-title">PyTorch Distributed Convergence Curve</h3>
             <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
               Backend: <strong className="mono">{data.backend.toUpperCase()}</strong> ·{" "}
               {data.param_count.toLocaleString()} params ·{" "}
               {(data.total_comm_bytes / data.step_metrics.length / (1024 * 1024)).toFixed(2)} MiB gradient sync/step
             </div>
           </div>
-          <span className="badge badge-ok">Real OS Multi-Process {data.strategy === "fsdp" ? "FSDP" : "DDP"}</span>
+          <span className="badge badge-ok">Real OS Multi-Process {data.strategy === "fsdp" ? "FSDP" : data.strategy === "zero2" ? "ZeRO-2" : "DDP"}</span>
         </div>
 
         <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto" }}>
@@ -125,8 +125,8 @@ export const DistRunnerPanel: React.FC<Props> = ({
             <div className="kpi-value" style={{ color: "#a78bfa" }}>{avgBwd.toFixed(2)} ms</div>
           </div>
           <div className="kpi-card">
-            <div className="kpi-label">{data.strategy === "fsdp" ? "FSDP fused comm" : "DDP AllReduce Hook"}</div>
-            <div className="kpi-value" style={{ color: "#f59e0b" }}>{data.strategy === "fsdp" ? `${(data.total_comm_bytes / data.step_metrics.length / (1024 * 1024)).toFixed(2)} MiB` : `${avgComm.toFixed(2)} ms`}</div>
+            <div className="kpi-label">{data.strategy === "ddp" || !data.strategy ? "DDP AllReduce Hook" : `${data.strategy.toUpperCase()} fused comm`}</div>
+            <div className="kpi-value" style={{ color: "#f59e0b" }}>{data.strategy && data.strategy !== "ddp" ? `${(data.total_comm_bytes / data.step_metrics.length / (1024 * 1024)).toFixed(2)} MiB` : `${avgComm.toFixed(2)} ms`}</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-label">AdamW Step</div>
@@ -144,9 +144,9 @@ export const DistRunnerPanel: React.FC<Props> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <Cpu size={16} color="var(--amber)" />
             <div>
-              <h3 className="card-title">Live Multi-Process PyTorch DDP / FSDP Micro-Transformer Benchmark</h3>
+              <h3 className="card-title">Live Multi-Process PyTorch DDP / ZeRO-2 / FSDP Micro-Transformer Benchmark</h3>
               <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
-                Spawns real worker processes via <code>torch.multiprocessing.spawn</code> (Gloo on CPU / NCCL on CUDA GPUs). DDP times AllReduce hooks; FSDP FULL_SHARD shards parameters and fuses AllGather/ReduceScatter into the step.
+                Spawns real worker processes via <code>torch.multiprocessing.spawn</code> (Gloo on CPU / NCCL on CUDA GPUs). DDP times AllReduce hooks; ZeRO-2 shards gradients and optimizer state; FSDP FULL_SHARD also shards parameters.
               </div>
             </div>
           </div>
@@ -215,12 +215,13 @@ export const DistRunnerPanel: React.FC<Props> = ({
             <span>Parallel strategy</span>
             <select value={options.strategy} onChange={(e) => setOptions({ ...options, strategy: e.target.value as DistOptions["strategy"] })}>
               <option value="ddp">DDP AllReduce</option>
+              <option value="zero2">ZeRO-2 SHARD_GRAD_OP</option>
               <option value="fsdp">FSDP FULL_SHARD</option>
             </select>
           </label>
           <label className="toggle-row">
             <span>ZeRO-1 optimizer sharding</span>
-            <input type="checkbox" checked={options.zero1} disabled={options.strategy === "fsdp"} onChange={(e) => setOptions({ ...options, zero1: e.target.checked })} />
+            <input type="checkbox" checked={options.zero1} disabled={options.strategy !== "ddp"} onChange={(e) => setOptions({ ...options, zero1: e.target.checked })} />
           </label>
           <label className="toggle-row">
             <span>Activation checkpointing</span>
@@ -237,7 +238,7 @@ export const DistRunnerPanel: React.FC<Props> = ({
           </div>
           <TimelineTrace
             events={data.trace_events}
-            title="Live PyTorch DDP Execution Timeline"
+            title="Live PyTorch Distributed Execution Timeline"
             subtitle={`Captured across ${data.world_size} OS worker processes (${data.backend.toUpperCase()})`}
           />
         </>

@@ -1,4 +1,4 @@
-"""Real multi-process PyTorch Distributed (DDP) micro-Transformer runner.
+"""Real multi-process PyTorch Distributed (DDP / ZeRO-2 / FSDP) micro-Transformer runner.
 
 Supports both:
 1. ``torchrun --nproc_per_node=N -m firefly.dist_runner --backend nccl ...``
@@ -21,6 +21,7 @@ import torch.distributed as dist
 import torch.multiprocessing as mp
 import torch.nn as nn
 from torch.distributed.fsdp import FullyShardedDataParallel as FSDP
+from torch.distributed.fsdp import ShardingStrategy
 from torch.nn.parallel import DistributedDataParallel as DDP
 
 from .engine import events_to_chrome_trace_json
@@ -43,7 +44,7 @@ class DistRunConfig:
     bucket_cap_mb: float = 25.0
     zero1: bool = False  # shard optimizer state across ranks
     activation_checkpointing: bool = False
-    strategy: str = "ddp"  # "ddp" or "fsdp"
+    strategy: str = "ddp"  # "ddp", "zero2", or "fsdp"
 
 
 class FireflyMicroTransformer(nn.Module):
@@ -150,10 +151,10 @@ def _worker_main(
         ).to(device)
         param_count = sum(p.numel() for p in model.parameters())
         strategy = cfg.strategy.lower()
-        if strategy not in {"ddp", "fsdp"}:
-            raise ValueError("strategy must be 'ddp' or 'fsdp'")
-        if strategy == "fsdp" and world_size < 2:
-            raise ValueError("FSDP requires world_size >= 2")
+        if strategy not in {"ddp", "zero2", "fsdp"}:
+            raise ValueError("strategy must be 'ddp', 'zero2', or 'fsdp'")
+        if strategy in {"zero2", "fsdp"} and world_size < 2:
+            raise ValueError("ZeRO-2 and FSDP require world_size >= 2")
 
         comm_records: list[dict[str, float]] = []
         active_step = {"idx": 0}
@@ -161,9 +162,11 @@ def _worker_main(
         shard_param_count = param_count
         comm_fused = False
 
-        if world_size > 1 and strategy == "fsdp":
+        if world_size > 1 and strategy in {"zero2", "fsdp"}:
             fsdp_kwargs: dict[str, Any] = {"use_orig_params": True}
             fsdp_kwargs["device_id"] = device.index if use_cuda else torch.device("cpu")
+            if strategy == "zero2":
+                fsdp_kwargs["sharding_strategy"] = ShardingStrategy.SHARD_GRAD_OP
             ddp_model: nn.Module = FSDP(model, **fsdp_kwargs)
             shard_param_count = sum(p.numel() for p in ddp_model.parameters())
             comm_fused = True
@@ -283,15 +286,25 @@ def _worker_main(
             comm_us = sum(c["duration_us"] for c in step_comm)
             comm_bytes = sum(int(c["bytes"]) for c in step_comm)
             if comm_fused:
-                # FULL_SHARD AllGathers parameters in forward and backward, then ReduceScatters gradients.
                 param_bytes = param_count * 4
-                comm_bytes = int(3 * param_bytes * (world_size - 1) / world_size)
+                shard_factor = (world_size - 1) / world_size
+                if strategy == "zero2":
+                    # ZeRO-2 ReduceScatters gradients, then AllGathers updated parameters.
+                    events = (
+                        ("ZeRO-2 ReduceScatter", "reducescatter", param_bytes * shard_factor),
+                        ("ZeRO-2 AllGather", "allgather", param_bytes * shard_factor),
+                    )
+                    comm_bytes = int(2 * param_bytes * shard_factor)
+                else:
+                    # FULL_SHARD AllGathers parameters in forward and backward, then ReduceScatters gradients.
+                    events = (
+                        ("FSDP AllGather forward", "allgather", param_bytes * shard_factor),
+                        ("FSDP AllGather backward", "allgather", param_bytes * shard_factor),
+                        ("FSDP ReduceScatter", "reducescatter", param_bytes * shard_factor),
+                    )
+                    comm_bytes = int(3 * param_bytes * shard_factor)
                 comm_us = 0.0
-                for name, cat, nbytes in (
-                    ("FSDP AllGather forward", "allgather", param_bytes * (world_size - 1) / world_size),
-                    ("FSDP AllGather backward", "allgather", param_bytes * (world_size - 1) / world_size),
-                    ("FSDP ReduceScatter", "reducescatter", param_bytes * (world_size - 1) / world_size),
-                ):
+                for name, cat, nbytes in events:
                     step_comm.append({"step": float(step_idx), "start_us": (step_t0 - run_t0) * 1e6, "duration_us": 1.0, "bytes": float(nbytes)})
                     trace_events.append(
                         {
@@ -464,7 +477,7 @@ def add_training_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--bucket-cap-mb", type=float, default=25.0)
     parser.add_argument("--zero1", action="store_true", help="shard optimizer state across ranks")
     parser.add_argument("--checkpoint", action="store_true", help="enable activation checkpointing")
-    parser.add_argument("--strategy", default="ddp", choices=["ddp", "fsdp"], help="DDP AllReduce or FSDP FULL_SHARD")
+    parser.add_argument("--strategy", default="ddp", choices=["ddp", "zero2", "fsdp"], help="DDP, ZeRO-2, or FSDP FULL_SHARD")
 
 
 def training_kwargs(args: argparse.Namespace) -> dict[str, Any]:

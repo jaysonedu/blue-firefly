@@ -84,7 +84,7 @@ def main() -> None:
     sim_p.add_argument("--virtual-stages", type=int, default=1)
     sim_p.add_argument("--gpu", default="H100_SXM5_80GB")
 
-    ddp_p = sub.add_parser("ddp", help="Run a real multi-process PyTorch DDP micro-Transformer")
+    ddp_p = sub.add_parser("ddp", help="Run a real multi-process PyTorch DDP, ZeRO-2, or FSDP micro-Transformer")
     ddp_p.add_argument("--world-size", type=int, default=2)
     ddp_p.add_argument("--backend", default="auto", choices=["auto", "gloo", "nccl"])
     ddp_p.add_argument("--steps", type=int, default=5)
