@@ -11,6 +11,7 @@ from . import (
     ClusterTopology,
     CollectiveAlgo,
     CollectiveEngine,
+    CollectiveOp,
     GpuSku,
     InterconnectKind,
     MemoryAndTrainingModel,
@@ -209,9 +210,14 @@ def run_collective(req: CollectiveRunRequest) -> dict[str, Any]:
         req.intra_node_link,
         req.inter_node_link,
     )
-    algo = CollectiveEngine.parse_algo(req.algorithm)
-    res = CollectiveEngine.run_allreduce(req.world_size, req.num_elements, algo, topo)
+    op = CollectiveEngine.parse_op(req.op)
+    if op == CollectiveOp.AllReduce:
+        algo = CollectiveEngine.parse_algo(req.algorithm)
+        res = CollectiveEngine.run_allreduce(req.world_size, req.num_elements, algo, topo)
+    else:
+        res = CollectiveEngine.run_collective_op(op, req.world_size, req.num_elements, topo)
     return {
+        "op": res.op,
         "algorithm": res.algorithm,
         "world_size": res.world_size,
         "tensor_elements": res.tensor_elements,
