@@ -134,3 +134,15 @@ class PlanRequest(_ClusterRequest):
     memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)
     train_tokens_billions: float = Field(default=2000.0, gt=0.0, le=1e6)
     top_k: int = Field(default=10, ge=1, le=50)
+
+
+class InferenceRequest(_ClusterRequest):
+    num_kv_heads: int = Field(default=8, ge=1, le=256)
+    tp_size: int = Field(default=4, ge=1, le=64)
+    weight_dtype: Literal["bf16", "fp8", "int4"] = "bf16"
+    kv_dtype: Literal["bf16", "fp8"] = "bf16"
+    batch_size: int = Field(default=32, ge=1, le=4096)
+    prompt_tokens: int = Field(default=2048, ge=1, le=131072)
+    output_tokens: int = Field(default=512, ge=1, le=32768)
+    tpot_slo_ms: float = Field(default=50.0, gt=0.0, le=10000.0)
+    memory_fraction: float = Field(default=0.9, gt=0.1, le=1.0)

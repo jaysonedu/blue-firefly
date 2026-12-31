@@ -9,8 +9,9 @@ import uvicorn
 
 from .dist_runner import DistRunConfig, run_distributed_ddp
 from .engine import run_collective, run_kernels, simulate_training
+from .inference import estimate_inference
 from .planner import MODEL_PRESETS, plan_parallelism
-from .schemas import CollectiveRunRequest, KernelSuiteRequest, PlanRequest, TrainingSimRequest
+from .schemas import CollectiveRunRequest, InferenceRequest, KernelSuiteRequest, PlanRequest, TrainingSimRequest
 
 
 def _model_fields(model_id: str) -> dict:
@@ -66,6 +67,13 @@ def main() -> None:
     plan_p.add_argument("--gpu", default="H100_SXM5_80GB")
     plan_p.add_argument("--batch", type=int, default=512)
 
+    inf_p = sub.add_parser("infer", help="Estimate LLM serving latency, throughput, and cost")
+    inf_p.add_argument("--model", default="llama3-70b", choices=sorted(MODEL_PRESETS))
+    inf_p.add_argument("--gpu", default="H100_SXM5_80GB")
+    inf_p.add_argument("--tp", type=int, default=4)
+    inf_p.add_argument("--dtype", default="bf16", choices=["bf16", "fp8", "int4"])
+    inf_p.add_argument("--batch", type=int, default=32)
+
     args = parser.parse_args()
 
     if args.command == "serve":
@@ -99,6 +107,16 @@ def main() -> None:
     elif args.command == "plan":
         req = PlanRequest(num_gpus=args.gpus, gpu_sku=args.gpu, global_batch_size=args.batch, **_model_fields(args.model))
         print(json.dumps(plan_parallelism(req), indent=2))
+    elif args.command == "infer":
+        req = InferenceRequest(
+            gpu_sku=args.gpu,
+            tp_size=args.tp,
+            weight_dtype=args.dtype,
+            batch_size=args.batch,
+            num_kv_heads=MODEL_PRESETS[args.model].kv_heads,
+            **_model_fields(args.model),
+        )
+        print(json.dumps(estimate_inference(req), indent=2))
     elif args.command == "ddp":
         res = run_distributed_ddp(
             DistRunConfig(world_size=args.world_size, backend=args.backend, steps=args.steps),

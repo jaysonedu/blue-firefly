@@ -25,6 +25,7 @@ from .engine import (
 )
 from dataclasses import asdict
 
+from .inference import estimate_inference
 from .planner import MODEL_PRESETS, plan_parallelism
 from .presets import CLUSTER_PRESETS
 from .schemas import (
@@ -33,6 +34,7 @@ from .schemas import (
     CollectiveRunRequest,
     CudaBenchRequest,
     DistRunRequest,
+    InferenceRequest,
     KernelSuiteRequest,
     PlanRequest,
     TraceExportRequest,
@@ -128,6 +130,10 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     @app.post("/api/plan")
     def api_plan(req: PlanRequest) -> dict[str, Any]:
         return plan_parallelism(req)
+
+    @app.post("/api/inference/estimate")
+    def api_inference(req: InferenceRequest) -> dict[str, Any]:
+        return estimate_inference(req)
 
     @app.post("/api/traces/chrome")
     def api_export_chrome_trace(req: TraceExportRequest) -> Response:
