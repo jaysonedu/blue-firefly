@@ -272,6 +272,10 @@ def run_bandwidth_sweep(req: BandwidthSweepRequest) -> dict[str, Any]:
                 "tree_time_us": pt.tree_time_us,
                 "tree_algbw_gbps": pt.tree_algbw_gbps,
                 "tree_busbw_gbps": pt.tree_busbw_gbps,
+                "hier_time_us": pt.hier_time_us,
+                "hier_algbw_gbps": pt.hier_algbw_gbps,
+                "hier_busbw_gbps": pt.hier_busbw_gbps,
+                "best_algorithm": pt.best_algorithm,
             }
             for pt in points
         ],

@@ -18,6 +18,7 @@ import { TopologyCanvas } from "./components/TopologyCanvas";
 import type {
   BandwidthSweepResult,
   ClusterPreset,
+  CollectiveAlgo,
   CollectiveRunResult,
   DistRunResult,
   TrainingSimResult,
@@ -41,7 +42,7 @@ export const App: React.FC = () => {
   const [interLink, setInterLink] = useState("InfiniBandNDR");
 
   // Collective controls
-  const [algo, setAlgo] = useState<"RingAllReduce" | "RecursiveHalvingDoubling">("RingAllReduce");
+  const [algo, setAlgo] = useState<CollectiveAlgo>("RingAllReduce");
   const [tensorMb, setTensorMb] = useState(16);
   const [collectiveData, setCollectiveData] = useState<CollectiveRunResult | null>(null);
   const [sweepData, setSweepData] = useState<BandwidthSweepResult | null>(null);
@@ -300,10 +301,12 @@ export const App: React.FC = () => {
           <label className="field-label">Collective Algorithm</label>
           <select
             value={algo}
-            onChange={(e) => setAlgo(e.target.value as "RingAllReduce" | "RecursiveHalvingDoubling")}
+            onChange={(e) => setAlgo(e.target.value as CollectiveAlgo)}
           >
             <option value="RingAllReduce">Ring AllReduce (Bandwidth-Optimal)</option>
             <option value="RecursiveHalvingDoubling">Recursive Halving-Doubling (Tree)</option>
+            <option value="HierarchicalAllReduce">Hierarchical (Topology-Aware)</option>
+            <option value="Auto">Auto (Cost-Model Tuned)</option>
           </select>
         </div>
 

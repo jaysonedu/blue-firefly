@@ -28,7 +28,7 @@ InterconnectName = Literal[
     "InfiniBandXDR",
 ]
 
-CollectiveAlgoName = Literal["RingAllReduce", "RecursiveHalvingDoubling"]
+CollectiveAlgoName = Literal["RingAllReduce", "RecursiveHalvingDoubling", "HierarchicalAllReduce", "Auto"]
 ShardingStrategyName = Literal["DDP", "ZeRO1", "ZeRO2", "ZeRO3_FSDP"]
 
 
