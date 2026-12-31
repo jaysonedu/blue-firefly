@@ -20,6 +20,7 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 - Explore simulation results and traces in the web observatory.
 - Build CUDA kernels optionally with a CUDA-enabled CMake toolchain, or run the CPU observatory in Docker.
 - Export Prometheus metrics for API liveness, readiness, request counts, and latency.
+- Record measured collective, kernel, DDP/FSDP, and HTTP benchmarks with `firefly bench`.
 
 ## Quick start
 
@@ -40,7 +41,9 @@ npm ci
 npm run dev
 ```
 
-The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly context-parallel`, `firefly sequence-parallel`, `firefly infer`, `firefly lora`, `firefly offload`, `firefly checkpoint`, and `firefly ddp`. Use `firefly --help` for options.
+The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly context-parallel`, `firefly sequence-parallel`, `firefly infer`, `firefly lora`, `firefly offload`, `firefly checkpoint`, `firefly ddp`, and `firefly bench`. Use `firefly --help` for options.
+
+Measured host numbers, including resume-ready figures, are in [docs/benchmarks.md](docs/benchmarks.md) and [docs/resume.md](docs/resume.md).
 
 A CPU container image is available with `docker compose up --build`. See [docs/containers.md](docs/containers.md).
 
@@ -73,5 +76,7 @@ See [docs/architecture.md](docs/architecture.md) for the system design and [CONT
 - [Containers](docs/containers.md)
 - [Metrics](docs/metrics.md)
 - [Operations](docs/operations.md)
+- [Measured benchmarks](docs/benchmarks.md)
+- [Resume bullets](docs/resume.md)
 - [Live FSDP runner](docs/fsdp.md)
 - [Cloud GPU notes](docs/cloud_gpu_guide.md)

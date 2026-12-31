@@ -65,6 +65,8 @@ jobs:
         run: pip install -e ".[dev]"
       - name: Test
         run: pytest -v
+      - name: Quick measured benchmarks
+        run: firefly bench --quick
 
   web:
     name: Web observatory
