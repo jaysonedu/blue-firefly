@@ -7,7 +7,7 @@ import json
 
 import uvicorn
 
-from .dist_runner import DistRunConfig, run_distributed_ddp
+from .dist_runner import DistRunConfig, add_training_args, run_distributed_ddp, training_kwargs
 from .engine import run_collective, run_kernels, simulate_training
 from .inference import estimate_inference
 from .planner import MODEL_PRESETS, plan_parallelism
@@ -56,6 +56,7 @@ def main() -> None:
     ddp_p.add_argument("--backend", default="auto", choices=["auto", "gloo", "nccl"])
     ddp_p.add_argument("--steps", type=int, default=5)
     ddp_p.add_argument("--trace-out", default=None)
+    add_training_args(ddp_p)
 
     ker_p = sub.add_parser("kernels", help="Benchmark GEMM and fused Transformer kernels")
     ker_p.add_argument("--gemm-dim", type=int, default=1024)
@@ -119,7 +120,7 @@ def main() -> None:
         print(json.dumps(estimate_inference(req), indent=2))
     elif args.command == "ddp":
         res = run_distributed_ddp(
-            DistRunConfig(world_size=args.world_size, backend=args.backend, steps=args.steps),
+            DistRunConfig(world_size=args.world_size, backend=args.backend, steps=args.steps, **training_kwargs(args)),
             trace_out=args.trace_out,
         )
         print(json.dumps({k: v for k, v in res.items() if k != "trace_events"}, indent=2))

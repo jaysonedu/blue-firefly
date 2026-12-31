@@ -31,3 +31,20 @@ def test_real_gloo_ddp_two_ranks(tmp_path: Path) -> None:
     assert trace_path.exists()
     chrome = json.loads(trace_path.read_text(encoding="utf-8"))
     assert len(chrome["traceEvents"]) == len(summary["trace_events"])
+
+
+def test_gradient_accumulation_and_bf16_compression(tmp_path: Path) -> None:
+    def run(comm_dtype: str) -> dict:
+        cfg = DistRunConfig(
+            world_size=2, backend="gloo", model_dim=64, layers=2, num_heads=4,
+            seq_len=16, batch_size=4, steps=2, grad_accum_steps=2, comm_dtype=comm_dtype,
+        )
+        return run_distributed_ddp(cfg)
+
+    fp32, bf16 = run("fp32"), run("bf16")
+    assert bf16["total_comm_bytes"] * 2 == fp32["total_comm_bytes"]
+    assert bf16["grad_accum_steps"] == 2
+    # Two micro-batches per step double the tokens processed.
+    assert bf16["step_metrics"][0]["tokens_per_second"] > 0
+    forwards = [e for e in bf16["trace_events"] if e["category"] == "forward" and e["rank"] == 0]
+    assert len(forwards) == 4

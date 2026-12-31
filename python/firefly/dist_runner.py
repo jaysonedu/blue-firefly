@@ -7,6 +7,7 @@ Supports both:
 """
 
 import argparse
+import contextlib
 import json
 import os
 import tempfile
@@ -36,6 +37,11 @@ class DistRunConfig:
     steps: int = 5
     lr: float = 1e-3
     vocab_size: int = 512
+    grad_accum_steps: int = 1
+    comm_dtype: str = "fp32"  # "fp32" or "bf16" gradient compression
+    bucket_cap_mb: float = 25.0
+    zero1: bool = False  # shard optimizer state across ranks
+    activation_checkpointing: bool = False
 
 
 class FireflyMicroTransformer(nn.Module):
@@ -48,8 +54,10 @@ class FireflyMicroTransformer(nn.Module):
         layers: int,
         num_heads: int,
         seq_len: int,
+        checkpoint: bool = False,
     ) -> None:
         super().__init__()
+        self.checkpoint = checkpoint
         self.tok_emb = nn.Embedding(vocab_size, model_dim)
         self.pos_emb = nn.Embedding(seq_len, model_dim)
         encoder_layer = nn.TransformerEncoderLayer(
@@ -73,7 +81,12 @@ class FireflyMicroTransformer(nn.Module):
         bsz, seq = input_ids.shape
         pos = torch.arange(seq, device=input_ids.device).unsqueeze(0).expand(bsz, seq)
         x = self.tok_emb(input_ids) + self.pos_emb(pos)
-        x = self.blocks(x)
+        mask = nn.Transformer.generate_square_subsequent_mask(seq, device=input_ids.device)
+        if self.checkpoint and self.training:
+            for layer in self.blocks.layers:
+                x = torch.utils.checkpoint.checkpoint(layer, x, mask, use_reentrant=False)
+        else:
+            x = self.blocks(x, mask=mask, is_causal=True)
         x = self.norm(x)
         return self.head(x)
 
@@ -98,6 +111,7 @@ def _worker_main(
     init_method: str,
     cfg: DistRunConfig,
     result_dir: str,
+    gather: bool = False,
 ) -> None:
     if os.name == "nt":
         # Windows gloo TCP store works reliably without libuv in single-node multi-process spawns.
@@ -130,6 +144,7 @@ def _worker_main(
             layers=cfg.layers,
             num_heads=cfg.num_heads,
             seq_len=cfg.seq_len,
+            checkpoint=cfg.activation_checkpointing,
         ).to(device)
         param_count = sum(p.numel() for p in model.parameters())
 
@@ -138,7 +153,7 @@ def _worker_main(
         run_t0 = time.perf_counter()
 
         if world_size > 1:
-            ddp_kwargs: dict[str, Any] = {}
+            ddp_kwargs: dict[str, Any] = {"bucket_cap_mb": cfg.bucket_cap_mb}
             if use_cuda:
                 ddp_kwargs["device_ids"] = [device.index]
             ddp_model: nn.Module = DDP(model, **ddp_kwargs)
@@ -146,15 +161,19 @@ def _worker_main(
             def timed_allreduce_hook(state: Any, bucket: dist.GradBucket) -> torch.futures.Future[torch.Tensor]:
                 t_comm_start = time.perf_counter()
                 tensor = bucket.buffer()
-                nbytes = tensor.numel() * tensor.element_size()
+                compress = cfg.comm_dtype == "bf16"
+                wire = tensor.to(torch.bfloat16) if compress else tensor
+                nbytes = wire.numel() * wire.element_size()
                 group = dist.group.WORLD
-                work = dist.all_reduce(tensor, op=dist.ReduceOp.SUM, group=group, async_op=True)
+                work = dist.all_reduce(wire, op=dist.ReduceOp.SUM, group=group, async_op=True)
                 fut = work.get_future()
 
                 def on_complete(f: torch.futures.Future[Any]) -> torch.Tensor:
                     _sync_device(device)
                     t_comm_end = time.perf_counter()
-                    out = f.value()[0] if isinstance(f.value(), list) else tensor
+                    out = f.value()[0] if isinstance(f.value(), list) else wire
+                    if compress:
+                        out = tensor.copy_(out)
                     out.div_(world_size)
                     comm_records.append(
                         {
@@ -172,7 +191,14 @@ def _worker_main(
         else:
             ddp_model = model
 
-        optimizer = torch.optim.AdamW(ddp_model.parameters(), lr=cfg.lr)
+        if cfg.zero1 and world_size > 1:
+            from torch.distributed.optim import ZeroRedundancyOptimizer
+
+            optimizer: torch.optim.Optimizer = ZeroRedundancyOptimizer(
+                ddp_model.parameters(), optimizer_class=torch.optim.AdamW, lr=cfg.lr
+            )
+        else:
+            optimizer = torch.optim.AdamW(ddp_model.parameters(), lr=cfg.lr)
         loss_fn = nn.CrossEntropyLoss()
 
         trace_events: list[dict[str, Any]] = []
@@ -182,68 +208,66 @@ def _worker_main(
             dist.barrier()
         run_t0 = time.perf_counter()
 
+        accum = max(1, cfg.grad_accum_steps)
         for step_idx in range(cfg.steps):
             active_step["idx"] = step_idx
-            inputs = torch.randint(0, cfg.vocab_size, (cfg.batch_size, cfg.seq_len), device=device)
-            targets = torch.randint(0, cfg.vocab_size, (cfg.batch_size, cfg.seq_len), device=device)
+            # Learnable synthetic task: each next token is a fixed offset of the previous one.
+            start = torch.randint(0, cfg.vocab_size, (accum, cfg.batch_size, 1), device=device)
+            ramp = torch.arange(cfg.seq_len + 1, device=device) * 7
+            seqs = (start + ramp) % cfg.vocab_size
 
             optimizer.zero_grad(set_to_none=True)
+            fwd_us = bwd_us = 0.0
+            step_t0 = time.perf_counter()
 
-            t_fwd0 = time.perf_counter()
-            logits = ddp_model(inputs)
-            loss = loss_fn(logits.view(-1, cfg.vocab_size), targets.view(-1))
-            _sync_device(device)
-            t_fwd1 = time.perf_counter()
+            for micro in range(accum):
+                inputs, targets = seqs[micro, :, :-1], seqs[micro, :, 1:]
+                sync = micro == accum - 1 or world_size == 1
+                with contextlib.nullcontext() if sync else ddp_model.no_sync():  # type: ignore[operator]
+                    t_fwd0 = time.perf_counter()
+                    logits = ddp_model(inputs)
+                    loss = loss_fn(logits.reshape(-1, cfg.vocab_size), targets.reshape(-1))
+                    _sync_device(device)
+                    t_fwd1 = time.perf_counter()
 
-            t_bwd0 = time.perf_counter()
-            loss.backward()
-            _sync_device(device)
-            t_bwd1 = time.perf_counter()
+                    t_bwd0 = time.perf_counter()
+                    (loss / accum).backward()
+                    _sync_device(device)
+                    t_bwd1 = time.perf_counter()
+
+                fwd_us += (t_fwd1 - t_fwd0) * 1e6
+                bwd_us += (t_bwd1 - t_bwd0) * 1e6
+                suffix = f".{micro}" if accum > 1 else ""
+                for name, cat, t0, t1 in (("FWD", "forward", t_fwd0, t_fwd1), ("BWD", "backward", t_bwd0, t_bwd1)):
+                    trace_events.append(
+                        {
+                            "rank": rank,
+                            "stream": "compute",
+                            "name": f"{name} step {step_idx}{suffix}",
+                            "category": cat,
+                            "start_us": (t0 - run_t0) * 1e6,
+                            "duration_us": (t1 - t0) * 1e6,
+                            "bytes": 0,
+                            "src_rank": -1,
+                            "dst_rank": -1,
+                            "chunk_id": step_idx,
+                            "step_idx": step_idx,
+                        }
+                    )
 
             t_opt0 = time.perf_counter()
             optimizer.step()
             _sync_device(device)
             t_opt1 = time.perf_counter()
 
-            fwd_us = (t_fwd1 - t_fwd0) * 1e6
-            bwd_us = (t_bwd1 - t_bwd0) * 1e6
             opt_us = (t_opt1 - t_opt0) * 1e6
-            step_us = (t_opt1 - t_fwd0) * 1e6
+            step_us = (t_opt1 - step_t0) * 1e6
 
             step_comm = [c for c in comm_records if int(c["step"]) == step_idx]
             comm_us = sum(c["duration_us"] for c in step_comm)
             comm_bytes = sum(int(c["bytes"]) for c in step_comm)
 
-            trace_events.append(
-                {
-                    "rank": rank,
-                    "stream": "compute",
-                    "name": f"FWD step {step_idx}",
-                    "category": "forward",
-                    "start_us": (t_fwd0 - run_t0) * 1e6,
-                    "duration_us": fwd_us,
-                    "bytes": 0,
-                    "src_rank": -1,
-                    "dst_rank": -1,
-                    "chunk_id": step_idx,
-                    "step_idx": step_idx,
-                }
-            )
-            trace_events.append(
-                {
-                    "rank": rank,
-                    "stream": "compute",
-                    "name": f"BWD step {step_idx}",
-                    "category": "backward",
-                    "start_us": (t_bwd0 - run_t0) * 1e6,
-                    "duration_us": bwd_us,
-                    "bytes": 0,
-                    "src_rank": -1,
-                    "dst_rank": -1,
-                    "chunk_id": step_idx,
-                    "step_idx": step_idx,
-                }
-            )
+
             for b_idx, c in enumerate(step_comm):
                 trace_events.append(
                     {
@@ -276,7 +300,7 @@ def _worker_main(
                 }
             )
 
-            tokens_per_s = (cfg.batch_size * cfg.seq_len * world_size) / max(step_us * 1e-6, 1e-9)
+            tokens_per_s = (cfg.batch_size * cfg.seq_len * world_size * accum) / max(step_us * 1e-6, 1e-9)
             step_metrics.append(
                 {
                     "step": step_idx,
@@ -291,19 +315,20 @@ def _worker_main(
                 }
             )
 
-        out_path = Path(result_dir) / f"rank_{rank}.json"
-        out_path.write_text(
-            json.dumps(
-                {
-                    "rank": rank,
-                    "device": str(device),
-                    "param_count": param_count,
-                    "step_metrics": step_metrics,
-                    "trace_events": trace_events,
-                }
-            ),
-            encoding="utf-8",
-        )
+        report = {
+            "rank": rank,
+            "device": str(device),
+            "param_count": param_count,
+            "step_metrics": step_metrics,
+            "trace_events": trace_events,
+        }
+        reports = [report]
+        if gather and world_size > 1:
+            # Under torchrun each rank has its own temp dir, possibly on another host.
+            reports = [None] * world_size  # type: ignore[list-item]
+            dist.all_gather_object(reports, report)
+        for rep in reports if (rank == 0 or not gather) else []:
+            (Path(result_dir) / f"rank_{rep['rank']}.json").write_text(json.dumps(rep), encoding="utf-8")
     finally:
         if initialized_pg and dist.is_initialized():
             dist.destroy_process_group()
@@ -336,6 +361,15 @@ def run_distributed_ddp(
             for r in range(cfg.world_size)
         ]
 
+    return _summarize(cfg, backend, rank_reports, trace_out)
+
+
+def _summarize(
+    cfg: DistRunConfig,
+    backend: str,
+    rank_reports: list[dict[str, Any]],
+    trace_out: Optional[Union[str, Path]],
+) -> dict[str, Any]:
     all_events: list[dict[str, Any]] = []
     for rep in rank_reports:
         all_events.extend(rep["trace_events"])
@@ -355,6 +389,10 @@ def run_distributed_ddp(
         "model_dim": cfg.model_dim,
         "layers": cfg.layers,
         "steps": cfg.steps,
+        "grad_accum_steps": cfg.grad_accum_steps,
+        "comm_dtype": cfg.comm_dtype,
+        "zero1": cfg.zero1,
+        "activation_checkpointing": cfg.activation_checkpointing,
         "avg_step_time_us": avg_step_us,
         "avg_comm_time_us": avg_comm_us,
         "avg_tokens_per_second": avg_tps,
@@ -372,6 +410,24 @@ def run_distributed_ddp(
     return summary
 
 
+def add_training_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--grad-accum", type=int, default=1, help="micro-batches per optimizer step")
+    parser.add_argument("--comm-dtype", default="fp32", choices=["fp32", "bf16"])
+    parser.add_argument("--bucket-cap-mb", type=float, default=25.0)
+    parser.add_argument("--zero1", action="store_true", help="shard optimizer state across ranks")
+    parser.add_argument("--checkpoint", action="store_true", help="enable activation checkpointing")
+
+
+def training_kwargs(args: argparse.Namespace) -> dict[str, Any]:
+    return {
+        "grad_accum_steps": args.grad_accum,
+        "comm_dtype": args.comm_dtype,
+        "bucket_cap_mb": args.bucket_cap_mb,
+        "zero1": args.zero1,
+        "activation_checkpointing": args.checkpoint,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Firefly Distributed PyTorch DDP Telemetry Runner")
     parser.add_argument("--world-size", type=int, default=int(os.environ.get("WORLD_SIZE", "2")))
@@ -383,6 +439,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--steps", type=int, default=5)
     parser.add_argument("--lr", type=float, default=1e-3)
+    add_training_args(parser)
     parser.add_argument("--trace-out", type=str, default=None)
     args = parser.parse_args()
 
@@ -396,6 +453,7 @@ def main() -> None:
         batch_size=args.batch_size,
         steps=args.steps,
         lr=args.lr,
+        **training_kwargs(args),
     )
 
     if "RANK" in os.environ and "WORLD_SIZE" in os.environ:
@@ -403,12 +461,15 @@ def main() -> None:
         world_size = int(os.environ["WORLD_SIZE"])
         backend = _resolve_backend(cfg.backend)
         with tempfile.TemporaryDirectory(prefix="firefly_torchrun_") as tmpdir:
-            _worker_main(rank, world_size, backend, "env://", cfg, tmpdir)
-            if rank == 0 and args.trace_out:
-                rep = json.loads((Path(tmpdir) / "rank_0.json").read_text(encoding="utf-8"))
-                out_file = Path(args.trace_out)
-                out_file.parent.mkdir(parents=True, exist_ok=True)
-                out_file.write_text(events_to_chrome_trace_json(rep["trace_events"]), encoding="utf-8")
+            cfg.world_size = world_size
+            _worker_main(rank, world_size, backend, "env://", cfg, tmpdir, gather=True)
+            if rank == 0:
+                reports = [
+                    json.loads((Path(tmpdir) / f"rank_{r}.json").read_text(encoding="utf-8"))
+                    for r in range(world_size)
+                ]
+                summary = _summarize(cfg, backend, reports, args.trace_out)
+                print(json.dumps({k: v for k, v in summary.items() if k != "trace_events"}, indent=2))
     else:
         summary = run_distributed_ddp(cfg, trace_out=args.trace_out)
         print(
