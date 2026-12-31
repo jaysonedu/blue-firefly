@@ -31,6 +31,7 @@ from .engine import (
 )
 from dataclasses import asdict
 
+from .logging_setup import configure_logging
 from .checkpoint import estimate_checkpoint
 from .context_parallel import estimate_context_parallel
 from .inference import estimate_inference
@@ -77,6 +78,7 @@ def _cors_origins() -> list[str]:
 
 
 def create_app(web_dist_dir: Path | None = None) -> FastAPI:
+    configure_logging()
     app = FastAPI(
         title="Firefly GPU AI Infrastructure Observatory",
         version="0.1.0",
@@ -98,6 +100,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     latency_count: dict[str, int] = defaultdict(int)
     rate_limit = int(os.environ.get("FIREFLY_RATE_LIMIT_PER_MIN", "0") or 0)
     max_body_bytes = int(os.environ.get("FIREFLY_MAX_BODY_BYTES", "1000000") or 1000000)
+    request_timeout_s = float(os.environ.get("FIREFLY_REQUEST_TIMEOUT_S", "0") or 0)
     rate_windows: dict[str, list[float]] = defaultdict(list)
     probe_paths = {"/api/health", "/api/ready", "/metrics"}
 
@@ -126,7 +129,17 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
                 )
             window.append(now)
             rate_windows[client] = window
-        response = await call_next(request)
+        try:
+            if request_timeout_s > 0 and request.url.path not in probe_paths:
+                response = await asyncio.wait_for(call_next(request), timeout=request_timeout_s)
+            else:
+                response = await call_next(request)
+        except asyncio.TimeoutError:
+            return JSONResponse(
+                status_code=504,
+                content={"detail": "request timed out", "request_id": request_id},
+                headers={"X-Request-ID": request_id},
+            )
         elapsed = time.perf_counter() - started
         path = request.url.path
         request_counts[(request.method, path, response.status_code)] += 1
