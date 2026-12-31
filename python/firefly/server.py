@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -69,9 +70,32 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
+    request_counts: Counter[tuple[str, str, int]] = Counter()
+
+    @app.middleware("http")
+    async def count_requests(request: Request, call_next):
+        response = await call_next(request)
+        request_counts[(request.method, request.url.path, response.status_code)] += 1
+        return response
+
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "service": "firefly"}
+
+    @app.get("/metrics")
+    def metrics() -> Response:
+        lines = [
+            "# HELP firefly_up 1 if the API process is serving.",
+            "# TYPE firefly_up gauge",
+            "firefly_up 1",
+            "# HELP firefly_http_requests_total HTTP requests by method, path, and status.",
+            "# TYPE firefly_http_requests_total counter",
+        ]
+        for (method, path, status), count in sorted(request_counts.items()):
+            lines.append(
+                f'firefly_http_requests_total{{method="{method}",path="{path}",status="{status}"}} {count}'
+            )
+        return Response("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")
 
     @app.get("/api/capabilities")
     def capabilities() -> dict[str, Any]:
