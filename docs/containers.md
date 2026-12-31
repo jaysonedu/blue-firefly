@@ -8,4 +8,6 @@ docker compose up --build
 
 Open `http://127.0.0.1:8080`. The container uses CPU PyTorch so it runs on a workstation without an NVIDIA GPU. CUDA kernels stay optional and are compiled only when the image is built with a CUDA toolkit.
 
-The API listens on `0.0.0.0:8080` inside the container. `web/dist` is copied into the image so FastAPI can mount the observatory at `/`.
+The API listens on `0.0.0.0:8080` inside the container. `web/dist` is copied into the image so FastAPI can mount the observatory at `/`. Prometheus scrapes `GET /metrics` for process liveness and per-path request counters.
+
+CI builds the image on every pull request and checks `/api/health`, `/metrics`, and the observatory HTML.

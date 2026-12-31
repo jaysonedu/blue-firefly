@@ -17,6 +17,7 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 - Run a real multi-process PyTorch DDP micro-Transformer with Gloo or NCCL and export Chrome trace JSON.
 - Explore simulation results and traces in the web observatory.
 - Build CUDA kernels optionally with a CUDA-enabled CMake toolchain, or run the CPU observatory in Docker.
+- Export Prometheus metrics for API liveness and request counts.
 
 ## Quick start
 
@@ -66,4 +67,5 @@ See [docs/architecture.md](docs/architecture.md) for the system design and [CONT
 - [LoRA and QLoRA](docs/lora.md)
 - [Checkpoint I/O](docs/checkpoint.md)
 - [Containers](docs/containers.md)
+- [Metrics](docs/metrics.md)
 - [Cloud GPU notes](docs/cloud_gpu_guide.md)
