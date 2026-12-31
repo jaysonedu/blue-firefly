@@ -126,9 +126,13 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
 
+    started_mono = time.monotonic()
     request_counts: Counter[tuple[str, str, int]] = Counter()
     latency_sum: dict[str, float] = defaultdict(float)
     latency_count: dict[str, int] = defaultdict(int)
+
+    def uptime_seconds() -> float:
+        return round(time.monotonic() - started_mono, 3)
     rate_limit = int(os.environ.get("FIREFLY_RATE_LIMIT_PER_MIN", "0") or 0)
     max_body_bytes = int(os.environ.get("FIREFLY_MAX_BODY_BYTES", "1000000") or 1000000)
     request_timeout_s = float(os.environ.get("FIREFLY_REQUEST_TIMEOUT_S", "0") or 0)
@@ -207,15 +211,26 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         )
 
     @app.get("/api/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok", "service": "firefly"}
+    def health() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "service": "firefly",
+            "version": "0.1.0",
+            "uptime_seconds": uptime_seconds(),
+        }
 
     @app.get("/api/ready")
     def ready() -> dict[str, Any]:
         caps = get_capabilities()
         if not caps.get("cpp_core_loaded"):
             raise HTTPException(status_code=503, detail="C++ core is not loaded")
-        return {"status": "ready", "service": "firefly", "cpp_core_loaded": True}
+        return {
+            "status": "ready",
+            "service": "firefly",
+            "cpp_core_loaded": True,
+            "version": "0.1.0",
+            "uptime_seconds": uptime_seconds(),
+        }
 
     @app.get("/api/ops")
     def ops() -> dict[str, Any]:
@@ -243,6 +258,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             "torch_cuda_available": bool(caps.get("torch_cuda_available")),
             "torch_version": caps.get("torch_version"),
             "version": caps.get("version", "0.1.0"),
+            "uptime_seconds": uptime_seconds(),
             "requests": requests,
             "latency": latency,
         }
@@ -253,6 +269,12 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             "# HELP firefly_up 1 if the API process is serving.",
             "# TYPE firefly_up gauge",
             "firefly_up 1",
+            "# HELP firefly_uptime_seconds Process uptime in seconds.",
+            "# TYPE firefly_uptime_seconds gauge",
+            f"firefly_uptime_seconds {uptime_seconds():.3f}",
+            "# HELP firefly_build_info Build metadata.",
+            "# TYPE firefly_build_info gauge",
+            'firefly_build_info{version="0.1.0"} 1',
             "# HELP firefly_http_requests_total HTTP requests by method, path, and status.",
             "# TYPE firefly_http_requests_total counter",
         ]
