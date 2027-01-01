@@ -23,4 +23,4 @@ firefly serve --host 0.0.0.0 --port 8080
 
 `firefly serve` honors `X-Forwarded-For` and `X-Forwarded-Proto` from `127.0.0.1` by default. Set `FIREFLY_FORWARDED_ALLOW_IPS` to the reverse-proxy address or CIDR in production. Set `FIREFLY_PROXY_HEADERS=0` to ignore forwarded headers.
 
-The observatory HTML is served with `Cache-Control: no-cache`. Hashed `/assets/` files are immutable for one year. Favicons are cached for one day. API responses are left uncached. Responses are gzip-compressed when the client sends `Accept-Encoding: gzip`.
+The observatory HTML is served with `Cache-Control: no-cache`. Hashed `/assets/` files are immutable for one year. Favicons and `/robots.txt` are cached for one day. `/robots.txt` allows the observatory and disallows `/api/`, `/metrics`, `/docs`, and `/redoc`. API responses are left uncached. Responses are gzip-compressed when the client sends `Accept-Encoding: gzip`.
