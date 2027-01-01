@@ -176,6 +176,15 @@ def test_trusted_hosts(monkeypatch) -> None:
     assert "Invalid host header" in resp.text
 
 
+def test_hsts_is_opt_in(monkeypatch) -> None:
+    plain = client.get("/api/health")
+    assert "Strict-Transport-Security" not in plain.headers
+    monkeypatch.setenv("FIREFLY_HSTS", "1")
+    live = TestClient(create_app())
+    secured = live.get("/api/health")
+    assert secured.headers["Strict-Transport-Security"] == "max-age=31536000; includeSubDomains"
+
+
 def test_security_headers() -> None:
     resp = client.get("/api/health")
     assert resp.headers["X-Content-Type-Options"] == "nosniff"
