@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 
 import uvicorn
 
@@ -43,6 +44,14 @@ def _model_fields(model_id: str) -> dict:
         "num_layers": m.layers,
         "hidden_dim": m.hidden,
         "num_heads": m.heads,
+    }
+
+
+def serve_options() -> dict[str, object]:
+    return {
+        "proxy_headers": os.environ.get("FIREFLY_PROXY_HEADERS", "1") != "0",
+        "forwarded_allow_ips": os.environ.get("FIREFLY_FORWARDED_ALLOW_IPS", "127.0.0.1"),
+        "timeout_graceful_shutdown": 15,
     }
 
 
@@ -175,7 +184,7 @@ def main() -> None:
             host=args.host,
             port=args.port,
             reload=False,
-            timeout_graceful_shutdown=15,
+            **serve_options(),
         )
     elif args.command == "bench":
         from .benchmarks import run_benchmarks
