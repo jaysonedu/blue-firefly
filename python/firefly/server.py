@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -220,6 +222,30 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             request_id,
         )
         return response
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", uuid.uuid4().hex)
+        headers = dict(exc.headers or {})
+        return _with_security_headers(
+            JSONResponse(
+                status_code=exc.status_code,
+                content={"detail": exc.detail, "request_id": request_id},
+                headers=headers,
+            ),
+            request_id,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", uuid.uuid4().hex)
+        return _with_security_headers(
+            JSONResponse(
+                status_code=422,
+                content={"detail": jsonable_encoder(exc.errors()), "request_id": request_id},
+            ),
+            request_id,
+        )
 
     @app.exception_handler(Exception)
     async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
