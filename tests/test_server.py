@@ -130,6 +130,21 @@ def test_unknown_api_returns_json_404(tmp_path) -> None:
     assert "spa" in spa.text
 
 
+def test_wrong_method_returns_json_405() -> None:
+    health = client.post("/api/health")
+    assert health.status_code == 405
+    body = health.json()
+    assert body["detail"] == "method not allowed"
+    assert body["request_id"] == health.headers["X-Request-ID"]
+    assert "GET" in health.headers["Allow"]
+    metrics = client.delete("/metrics")
+    assert metrics.status_code == 405
+    assert metrics.json()["request_id"] == metrics.headers["X-Request-ID"]
+    missing = client.post("/api/does-not-exist")
+    assert missing.status_code == 404
+    assert missing.json()["detail"] == "not found"
+
+
 def test_static_cache_headers(tmp_path) -> None:
     dist = tmp_path / "dist"
     assets = dist / "assets"
