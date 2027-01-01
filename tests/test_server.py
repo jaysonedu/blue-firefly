@@ -65,6 +65,14 @@ def test_gzip_compresses_large_responses() -> None:
     assert plain.headers.get("content-encoding") != "gzip"
 
 
+def test_validation_errors_include_request_id() -> None:
+    resp = client.post("/api/kernels/run", json={"gemm_dim": 100000})
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["request_id"] == resp.headers["X-Request-ID"]
+    assert isinstance(body["detail"], list)
+
+
 def test_unknown_api_returns_json_404(tmp_path) -> None:
     dist = tmp_path / "dist"
     dist.mkdir()
@@ -73,7 +81,7 @@ def test_unknown_api_returns_json_404(tmp_path) -> None:
     missing = live.get("/api/does-not-exist")
     assert missing.status_code == 404
     assert missing.json()["detail"] == "not found"
-    assert missing.headers["X-Request-ID"]
+    assert missing.json()["request_id"] == missing.headers["X-Request-ID"]
     spa = live.get("/")
     assert spa.status_code == 200
     assert "spa" in spa.text
