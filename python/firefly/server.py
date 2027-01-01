@@ -252,6 +252,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     rate_limit = int(os.environ.get("FIREFLY_RATE_LIMIT_PER_MIN", "0") or 0)
     max_body_bytes = int(os.environ.get("FIREFLY_MAX_BODY_BYTES", "1000000") or 1000000)
     request_timeout_s = float(os.environ.get("FIREFLY_REQUEST_TIMEOUT_S", "0") or 0)
+    ws_idle_timeout_s = float(os.environ.get("FIREFLY_WS_IDLE_TIMEOUT_S", "60") or 0)
     rate_windows: dict[str, list[float]] = defaultdict(list)
     probe_paths = {"/api/health", "/api/ready", "/metrics"}
 
@@ -615,10 +616,19 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         try:
             await websocket.send_json({"type": "connected", "capabilities": get_capabilities()})
             while True:
-                msg = await websocket.receive_json()
+                try:
+                    if ws_idle_timeout_s > 0:
+                        msg = await asyncio.wait_for(websocket.receive_json(), timeout=ws_idle_timeout_s)
+                    else:
+                        msg = await websocket.receive_json()
+                except asyncio.TimeoutError:
+                    await websocket.close(code=1001)
+                    return
                 msg_type = msg.get("type")
                 if msg_type == "ping":
                     await websocket.send_json({"type": "pong"})
+                elif msg_type == "pong":
+                    continue
                 elif msg_type == "stream_collective":
                     req = CollectiveRunRequest(**(msg.get("payload") or {}))
                     res = run_collective(req)
