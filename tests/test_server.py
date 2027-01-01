@@ -50,6 +50,21 @@ def test_ready_endpoint() -> None:
     assert body["cpp_core_loaded"] is True
 
 
+def test_head_probes_match_get_without_body() -> None:
+    for path in ("/api/health", "/api/ready", "/metrics", "/api/ops"):
+        get = client.get(path)
+        head = client.head(path)
+        assert get.status_code == 200
+        assert head.status_code == get.status_code
+        assert head.content == b""
+        assert head.headers["X-Request-ID"]
+        assert head.headers["X-Content-Type-Options"] == "nosniff"
+        assert "firefly_up" not in head.text
+    missing = client.head("/api/does-not-exist")
+    assert missing.status_code == 404
+    assert missing.content == b""
+
+
 def test_request_id_is_echoed() -> None:
     resp = client.get("/api/health", headers={"X-Request-ID": "resume-bench-1"})
     assert resp.headers["X-Request-ID"] == "resume-bench-1"
