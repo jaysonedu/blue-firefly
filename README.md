@@ -82,6 +82,7 @@ See [docs/architecture.md](docs/architecture.md) for the system design and [CONT
 - [Containers](docs/containers.md)
 - [Metrics](docs/metrics.md)
 - [Operations](docs/operations.md)
+- [Security policy](SECURITY.md)
 - [Measured benchmarks](docs/benchmarks.md)
 - [Resume bullets](docs/resume.md)
 - [Live FSDP and ZeRO-2 runner](docs/fsdp.md)
