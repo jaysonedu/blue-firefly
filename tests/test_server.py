@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from firefly.server import app, create_app
 
@@ -305,3 +306,22 @@ def test_websocket_telemetry() -> None:
             if msg["type"] == "collective_complete":
                 assert msg["result"]["passed_verification"] is True
                 break
+
+
+def test_websocket_ping_pong() -> None:
+    with client.websocket_connect("/ws/telemetry") as ws:
+        assert ws.receive_json()["type"] == "connected"
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json() == {"type": "pong"}
+
+
+def test_websocket_idle_timeout(monkeypatch) -> None:
+    monkeypatch.setenv("FIREFLY_WS_IDLE_TIMEOUT_S", "0.2")
+    live = TestClient(create_app())
+    with live.websocket_connect("/ws/telemetry") as ws:
+        assert ws.receive_json()["type"] == "connected"
+        try:
+            ws.receive_json()
+            raise AssertionError("idle websocket stayed open")
+        except WebSocketDisconnect:
+            pass
