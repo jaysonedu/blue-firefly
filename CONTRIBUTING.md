@@ -44,6 +44,8 @@ Thank you for checking out **Firefly**! This project is structured as a clean, r
    npm run dev
    ```
 
+Report suspected vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
 ## Commit & Documentation Conventions
 
 We use [Conventional Commits](https://www.conventionalcommits.org/):
