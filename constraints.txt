@@ -1,0 +1,11 @@
+# Direct runtime and test dependencies used by CI and the container image.
+# PyTorch is installed separately from the CPU or CUDA wheel index.
+fastapi==0.116.1
+httpx==0.28.1
+numpy==1.26.4
+pydantic==2.11.7
+pytest==9.2.0
+python-multipart==0.0.27
+starlette==0.47.3
+uvicorn==0.35.0
+websockets==15.0.1

@@ -17,9 +17,9 @@ Thank you for checking out **Firefly**! This project is structured as a clean, r
    ```powershell
    python -m venv .venv
    .\.venv\Scripts\Activate.ps1
-   pip install -e ".[dev]"
+   pip install -c constraints.txt -e ".[dev]"
    ```
-   *(On Linux/macOS: `source .venv/bin/activate && pip install -e ".[dev]"`)*
+   *(On Linux/macOS: `source .venv/bin/activate && pip install -c constraints.txt -e ".[dev]"`)*
 
 2. **Build & test C++ core directly via CMake**
    ```powershell
