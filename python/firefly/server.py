@@ -118,6 +118,8 @@ def _with_security_headers(response: Response, request_id: str, path: str = "") 
         response.headers[key] = value
     if path in DOCS_PATHS:
         response.headers["Content-Security-Policy"] = DOCS_CSP
+    if os.environ.get("FIREFLY_HSTS", "0") != "0":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 
