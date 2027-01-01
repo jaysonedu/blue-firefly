@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import sys
 import time
 import uuid
 from collections import Counter, defaultdict
@@ -121,6 +122,59 @@ def _allowed_hosts() -> list[str] | None:
     if not raw:
         return None
     return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+def _rss_bytes() -> int | None:
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class ProcessMemoryCounters(ctypes.Structure):
+                _fields_ = [
+                    ("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            counters = ProcessMemoryCounters()
+            counters.cb = ctypes.sizeof(ProcessMemoryCounters)
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            psapi = ctypes.WinDLL("psapi", use_last_error=True)
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            psapi.GetProcessMemoryInfo.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(ProcessMemoryCounters),
+                wintypes.DWORD,
+            ]
+            psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+            handle = kernel32.GetCurrentProcess()
+            if psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+                return int(counters.WorkingSetSize)
+        except (AttributeError, OSError, ValueError):
+            return None
+        return None
+    try:
+        with open("/proc/self/status", encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        import resource
+
+        usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return int(usage * 1024) if sys.platform != "darwin" else int(usage)
+    except (ImportError, OSError, ValueError):
+        return None
 
 
 @asynccontextmanager
@@ -310,6 +364,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             "torch_version": caps.get("torch_version"),
             "version": caps.get("version", "0.1.0"),
             "uptime_seconds": uptime_seconds(),
+            "rss_bytes": _rss_bytes(),
             "requests": requests,
             "latency": latency,
         }
@@ -326,9 +381,22 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             "# HELP firefly_build_info Build metadata.",
             "# TYPE firefly_build_info gauge",
             'firefly_build_info{version="0.1.0"} 1',
-            "# HELP firefly_http_requests_total HTTP requests by method, path, and status.",
-            "# TYPE firefly_http_requests_total counter",
         ]
+        rss = _rss_bytes()
+        if rss is not None:
+            lines.extend(
+                [
+                    "# HELP firefly_process_resident_memory_bytes Resident set size of the API process.",
+                    "# TYPE firefly_process_resident_memory_bytes gauge",
+                    f"firefly_process_resident_memory_bytes {rss}",
+                ]
+            )
+        lines.extend(
+            [
+                "# HELP firefly_http_requests_total HTTP requests by method, path, and status.",
+                "# TYPE firefly_http_requests_total counter",
+            ]
+        )
         for (method, path, status), count in sorted(request_counts.items()):
             lines.append(
                 f'firefly_http_requests_total{{method="{method}",path="{path}",status="{status}"}} {count}'

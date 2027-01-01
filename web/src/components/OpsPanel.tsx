@@ -25,6 +25,7 @@ interface OpsSnapshot {
   torch_version?: string;
   version: string;
   uptime_seconds: number;
+  rss_bytes?: number | null;
   requests: OpsRequestRow[];
   latency: OpsLatencyRow[];
 }
@@ -76,7 +77,11 @@ export const OpsPanel: React.FC = () => {
               sub={data.cpp_core_loaded ? "C++ core loaded" : "C++ core missing"}
               color={data.status === "ready" ? "var(--emerald)" : "var(--rose)"}
             />
-            <Kpi label="Requests" value={fmt(requestTotal)} sub={`${data.requests.length} method/path/status rows`} />
+            <Kpi
+              label="Requests"
+              value={fmt(requestTotal)}
+              sub={data.rss_bytes ? `${fmt(data.rss_bytes / (1024 * 1024), 1)} MiB RSS` : `${data.requests.length} method/path/status rows`}
+            />
             <Kpi
               label="/api/health avg"
               value={healthLatency ? `${fmt(healthLatency.avg_ms, 2)} ms` : "—"}
