@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .dist_runner import DistRunConfig, run_distributed_ddp
 from .engine import (
@@ -113,6 +114,13 @@ def _cors_origins() -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+def _allowed_hosts() -> list[str] | None:
+    raw = os.environ.get("FIREFLY_ALLOWED_HOSTS", "").strip()
+    if not raw:
+        return None
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     logger.info("firefly startup")
@@ -138,6 +146,9 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         allow_headers=["*"],
         expose_headers=["X-Request-ID"],
     )
+    allowed_hosts = _allowed_hosts()
+    if allowed_hosts:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
     started_mono = time.monotonic()
     request_counts: Counter[tuple[str, str, int]] = Counter()
