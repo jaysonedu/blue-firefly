@@ -21,6 +21,18 @@ def test_lifespan_logs_startup_and_shutdown(capsys) -> None:
     assert "firefly shutdown" in text
 
 
+def test_robots_txt() -> None:
+    resp = client.get("/robots.txt")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/plain")
+    assert "Disallow: /api/" in resp.text
+    assert "Disallow: /metrics" in resp.text
+    assert resp.headers["Cache-Control"] == "public, max-age=86400"
+    head = client.head("/robots.txt")
+    assert head.status_code == 200
+    assert head.content == b""
+
+
 def test_favicon_assets_exist() -> None:
     from pathlib import Path
 
