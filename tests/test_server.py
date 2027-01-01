@@ -53,6 +53,7 @@ def test_health_endpoint() -> None:
     assert body["version"] == "0.1.0"
     assert body["uptime_seconds"] >= 0.0
     assert resp.headers["X-Request-ID"]
+    assert resp.headers["Server-Timing"].startswith("app;dur=")
 
 
 def test_ready_endpoint() -> None:
