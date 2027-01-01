@@ -6,6 +6,8 @@ Every HTTP response carries `X-Request-ID`. Clients may supply the header; other
 
 `FIREFLY_CORS_ORIGINS` defaults to `*`. Set a comma-separated allow-list in production, for example `https://observatory.example`.
 
+`FIREFLY_ALLOWED_HOSTS` is unset by default, so any Host header is accepted. Set a comma-separated allow-list in production, for example `observatory.example,127.0.0.1`. Requests with another Host header then return 400. Include `127.0.0.1` if the container healthcheck probes localhost.
+
 ```powershell
 $env:FIREFLY_CORS_ORIGINS = "https://observatory.example"
 firefly serve --host 0.0.0.0 --port 8080
