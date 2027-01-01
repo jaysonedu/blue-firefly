@@ -239,7 +239,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         allow_credentials=origins != ["*"],
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "Server-Timing"],
     )
     allowed_hosts = _allowed_hosts()
     if allowed_hosts:
@@ -315,6 +315,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         latency_sum[path] += elapsed
         latency_count[path] += 1
         finished = finish(response)
+        finished.headers["Server-Timing"] = f"app;dur={elapsed * 1e3:.2f}"
         logger.info(
             "request method=%s path=%s status=%s duration_ms=%.2f request_id=%s",
             original_method,

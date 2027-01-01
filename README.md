@@ -22,7 +22,7 @@ Firefly is a distributed-training observatory with a C++20 collective simulator,
 - Explore simulation results and traces in the web observatory.
 - Build CUDA kernels optionally with a CUDA-enabled CMake toolchain, or run the CPU observatory in Docker as a non-root user with a readiness healthcheck.
 - Export Prometheus metrics for API liveness, readiness, uptime, resident memory, request counts, and latency, accept `HEAD` probes on those routes, and inspect them in the Ops tab.
-- Emit optional JSON logs, enforce request timeouts, close idle telemetry sockets, drain in-flight requests on shutdown, attach browser security headers, optionally send HSTS behind HTTPS, cache hashed observatory assets, serve `/robots.txt`, gzip responses, return JSON 404s for unknown API paths, return JSON 405s for the wrong method, include request IDs in error bodies, publish a tagged OpenAPI schema, optionally disable `/docs` in production, optionally restrict Host headers, and honor forwarded proxy headers from trusted addresses.
+- Emit optional JSON logs, enforce request timeouts, close idle telemetry sockets, drain in-flight requests on shutdown, attach browser security headers, optionally send HSTS behind HTTPS, cache hashed observatory assets, serve `/robots.txt`, gzip responses, return JSON 404s for unknown API paths, return JSON 405s for the wrong method, include request IDs in error bodies, report `Server-Timing`, publish a tagged OpenAPI schema, optionally disable `/docs` in production, optionally restrict Host headers, and honor forwarded proxy headers from trusted addresses.
 - Record measured collective, kernel, DDP/ZeRO-2/FSDP, and HTTP benchmarks with `firefly bench`.
 - Pin API and test dependencies in `constraints.txt` for CI and the container image.
 
