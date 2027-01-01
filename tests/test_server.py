@@ -50,6 +50,33 @@ def test_ready_endpoint() -> None:
     assert body["cpp_core_loaded"] is True
 
 
+def test_openapi_tags_group_public_routes() -> None:
+    spec = client.get("/openapi.json").json()
+    assert "/api/{path}" not in spec["paths"]
+    assert spec["paths"]["/api/health"]["get"]["tags"] == ["probes"]
+    assert spec["paths"]["/api/collectives/run"]["post"]["tags"] == ["collectives"]
+    assert spec["paths"]["/api/plan"]["post"]["tags"] == ["planners"]
+    tagged = {
+        tag
+        for path in spec["paths"].values()
+        for operation in path.values()
+        if isinstance(operation, dict)
+        for tag in operation.get("tags", [])
+    }
+    assert tagged == {
+        "probes",
+        "catalog",
+        "collectives",
+        "simulation",
+        "training",
+        "kernels",
+        "planners",
+        "traces",
+    }
+    names = [item["name"] for item in spec.get("tags", [])]
+    assert names[:3] == ["probes", "catalog", "collectives"]
+
+
 def test_head_probes_match_get_without_body() -> None:
     for path in ("/api/health", "/api/ready", "/metrics", "/api/ops"):
         get = client.get(path)
