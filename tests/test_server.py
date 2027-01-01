@@ -171,6 +171,15 @@ def test_security_headers() -> None:
     assert "cdn.jsdelivr.net" not in resp.headers["Content-Security-Policy"]
 
 
+def test_docs_can_be_disabled(monkeypatch) -> None:
+    monkeypatch.setenv("FIREFLY_DOCS", "0")
+    live = TestClient(create_app())
+    assert live.get("/docs").status_code == 404
+    assert live.get("/redoc").status_code == 404
+    assert live.get("/openapi.json").status_code == 404
+    assert live.get("/api/health").status_code == 200
+
+
 def test_docs_csp_allows_swagger_assets() -> None:
     docs = client.get("/docs")
     assert docs.status_code == 200
