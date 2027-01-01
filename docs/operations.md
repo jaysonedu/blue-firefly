@@ -17,6 +17,8 @@ firefly serve --host 0.0.0.0 --port 8080
 
 `FIREFLY_LOG_FORMAT=json` emits one JSON object per log line. `FIREFLY_LOG_LEVEL` defaults to `INFO`. `FIREFLY_REQUEST_TIMEOUT_S` defaults to `0` (disabled); a positive value returns 504 when a non-probe request exceeds the budget.
 
+`/ws/telemetry` answers `{"type":"ping"}` with `{"type":"pong"}`. `FIREFLY_WS_IDLE_TIMEOUT_S` defaults to `60`; an idle socket is closed with code 1001. Set the value to `0` to keep idle sockets open.
+
 `firefly serve` logs startup and shutdown and gives in-flight requests 15 seconds to finish after SIGTERM. That is the drain window a container orchestrator should allow before SIGKILL.
 
 `firefly serve` honors `X-Forwarded-For` and `X-Forwarded-Proto` from `127.0.0.1` by default. Set `FIREFLY_FORWARDED_ALLOW_IPS` to the reverse-proxy address or CIDR in production. Set `FIREFLY_PROXY_HEADERS=0` to ignore forwarded headers.
