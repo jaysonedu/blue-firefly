@@ -100,6 +100,16 @@ def test_static_cache_headers(tmp_path) -> None:
     assert "Cache-Control" not in health.headers
 
 
+def test_trusted_hosts(monkeypatch) -> None:
+    monkeypatch.setenv("FIREFLY_ALLOWED_HOSTS", "observatory.example,127.0.0.1")
+    allowed = TestClient(create_app(), base_url="http://observatory.example")
+    assert allowed.get("/api/health").status_code == 200
+    blocked = TestClient(create_app(), base_url="http://evil.example")
+    resp = blocked.get("/api/health")
+    assert resp.status_code == 400
+    assert "Invalid host header" in resp.text
+
+
 def test_security_headers() -> None:
     resp = client.get("/api/health")
     assert resp.headers["X-Content-Type-Options"] == "nosniff"
