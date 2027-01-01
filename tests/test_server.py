@@ -168,6 +168,20 @@ def test_security_headers() -> None:
     assert "camera=()" in resp.headers["Permissions-Policy"]
     assert "frame-ancestors 'none'" in resp.headers["Content-Security-Policy"]
     assert "script-src 'self'" in resp.headers["Content-Security-Policy"]
+    assert "cdn.jsdelivr.net" not in resp.headers["Content-Security-Policy"]
+
+
+def test_docs_csp_allows_swagger_assets() -> None:
+    docs = client.get("/docs")
+    assert docs.status_code == 200
+    csp = docs.headers["Content-Security-Policy"]
+    assert "https://cdn.jsdelivr.net" in csp
+    assert "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net" in csp
+    redoc = client.get("/redoc")
+    assert redoc.status_code == 200
+    assert "https://fonts.googleapis.com" in redoc.headers["Content-Security-Policy"]
+    health = client.get("/api/health")
+    assert "unsafe-inline" not in health.headers["Content-Security-Policy"].split("script-src", 1)[1]
 
 
 def test_json_log_formatter() -> None:

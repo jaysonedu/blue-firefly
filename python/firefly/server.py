@@ -100,12 +100,23 @@ SECURITY_HEADERS = {
         "connect-src 'self' ws: wss:; object-src 'none'"
     ),
 }
+DOCS_PATHS = {"/docs", "/redoc", "/docs/oauth2-redirect"}
+DOCS_CSP = (
+    "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; "
+    "img-src 'self' data: https://fastapi.tiangolo.com https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "connect-src 'self' ws: wss:; object-src 'none'; worker-src 'self' blob:"
+)
 
 
-def _with_security_headers(response: Response, request_id: str) -> Response:
+def _with_security_headers(response: Response, request_id: str, path: str = "") -> Response:
     response.headers["X-Request-ID"] = request_id
     for key, value in SECURITY_HEADERS.items():
         response.headers[key] = value
+    if path in DOCS_PATHS:
+        response.headers["Content-Security-Policy"] = DOCS_CSP
     return response
 
 
@@ -246,7 +257,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             request.scope["method"] = "GET"
 
         def finish(response: Response) -> Response:
-            _with_security_headers(response, request_id)
+            _with_security_headers(response, request_id, request.url.path)
             _with_cache_headers(response, request.url.path)
             if original_method == "HEAD":
                 return _without_body(response)
