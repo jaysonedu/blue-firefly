@@ -18,6 +18,7 @@ from typing import Any
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -322,8 +323,8 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         )
         return finished
 
-    @app.exception_handler(HTTPException)
-    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         request_id = getattr(request.state, "request_id", uuid.uuid4().hex)
         headers = dict(exc.headers or {})
         return _with_security_headers(
@@ -687,6 +688,20 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         include_in_schema=False,
     )
     def unknown_api(path: str) -> None:
+        full_path = f"/api/{path}"
+        allowed: set[str] = set()
+        for route in app.router.routes:
+            if getattr(route, "path", None) == full_path:
+                allowed.update(getattr(route, "methods", set()) or set())
+        allowed.discard("HEAD")
+        if allowed:
+            if "GET" in allowed:
+                allowed.add("HEAD")
+            raise HTTPException(
+                status_code=405,
+                detail="method not allowed",
+                headers={"Allow": ", ".join(sorted(allowed))},
+            )
         raise HTTPException(status_code=404, detail="not found")
 
     candidates = []
