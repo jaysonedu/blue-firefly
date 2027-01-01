@@ -110,6 +110,11 @@ def _with_cache_headers(response: Response, path: str) -> Response:
     return response
 
 
+def _without_body(response: Response) -> Response:
+    headers = dict(response.headers)
+    return Response(status_code=response.status_code, headers=headers, media_type=response.media_type)
+
+
 def _cors_origins() -> list[str]:
     raw = os.environ.get("FIREFLY_CORS_ORIGINS", "*").strip()
     if raw == "*":
@@ -224,14 +229,24 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
         request.state.request_id = request_id
         started = time.perf_counter()
+        original_method = request.method
+        if original_method == "HEAD":
+            request.scope["method"] = "GET"
+
+        def finish(response: Response) -> Response:
+            _with_security_headers(response, request_id)
+            _with_cache_headers(response, request.url.path)
+            if original_method == "HEAD":
+                return _without_body(response)
+            return response
+
         content_length = request.headers.get("content-length")
         if content_length and content_length.isdigit() and int(content_length) > max_body_bytes:
-            return _with_security_headers(
+            return finish(
                 JSONResponse(
                     status_code=413,
                     content={"detail": "request body too large", "request_id": request_id},
-                ),
-                request_id,
+                )
             )
         if rate_limit > 0 and request.url.path not in probe_paths:
             client = request.client.host if request.client else "unknown"
@@ -244,7 +259,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
                     content={"detail": "rate limit exceeded", "request_id": request_id},
                     headers={"Retry-After": "60"},
                 )
-                return _with_security_headers(blocked, request_id)
+                return finish(blocked)
             window.append(now)
             rate_windows[client] = window
         try:
@@ -253,29 +268,27 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             else:
                 response = await call_next(request)
         except asyncio.TimeoutError:
-            return _with_security_headers(
+            return finish(
                 JSONResponse(
                     status_code=504,
                     content={"detail": "request timed out", "request_id": request_id},
-                ),
-                request_id,
+                )
             )
         elapsed = time.perf_counter() - started
         path = request.url.path
-        request_counts[(request.method, path, response.status_code)] += 1
+        request_counts[(original_method, path, response.status_code)] += 1
         latency_sum[path] += elapsed
         latency_count[path] += 1
-        _with_security_headers(response, request_id)
-        _with_cache_headers(response, path)
+        finished = finish(response)
         logger.info(
             "request method=%s path=%s status=%s duration_ms=%.2f request_id=%s",
-            request.method,
+            original_method,
             path,
-            response.status_code,
+            finished.status_code,
             elapsed * 1e3,
             request_id,
         )
-        return response
+        return finished
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
