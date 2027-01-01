@@ -12,13 +12,13 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake \
     && rm -rf /var/lib/apt/lists/*
-COPY pyproject.toml setup.py README.md LICENSE ./
+COPY pyproject.toml setup.py README.md LICENSE constraints.txt ./
 COPY cpp ./cpp
 COPY python ./python
 COPY CMakeLists.txt ./
 COPY --from=web /src/web/dist ./web/dist
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
-    && pip install --no-cache-dir . \
+    && pip install --no-cache-dir -c constraints.txt . \
     && useradd --create-home --uid 10001 firefly \
     && chown -R firefly:firefly /app
 ENV PYTHONUNBUFFERED=1
