@@ -1,6 +1,6 @@
 # Containers
 
-The image builds the React observatory, compiles the C++ extension, and serves both the API and the static UI from one process.
+The image builds the React observatory, compiles the C++ extension, and serves both the API and the static UI from one process. Python packages other than PyTorch are installed from `constraints.txt`.
 
 ```powershell
 docker compose up --build
