@@ -179,6 +179,7 @@ def test_ops_snapshot() -> None:
     assert body["health"] == "ok"
     assert body["cpp_core_loaded"] is True
     assert body["uptime_seconds"] >= 0.0
+    assert body["rss_bytes"] is None or body["rss_bytes"] > 0
     assert any(row["path"] == "/api/health" for row in body["requests"])
     assert any(row["path"] == "/api/health" and row["avg_ms"] >= 0.0 for row in body["latency"])
 
@@ -191,6 +192,7 @@ def test_prometheus_metrics() -> None:
     assert "firefly_up 1" in resp.text
     assert "firefly_uptime_seconds" in resp.text
     assert 'firefly_build_info{version="0.1.0"} 1' in resp.text
+    assert "firefly_process_resident_memory_bytes" in resp.text
     assert 'firefly_http_requests_total{method="GET",path="/api/health"' in resp.text
     assert "firefly_http_request_duration_seconds_count" in resp.text
 
