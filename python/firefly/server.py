@@ -130,7 +130,7 @@ def _with_cache_headers(response: Response, path: str) -> Response:
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     elif path in {"/", "/index.html"}:
         response.headers["Cache-Control"] = "no-cache"
-    elif path in {"/favicon.ico", "/favicon.svg"}:
+    elif path in {"/favicon.ico", "/favicon.svg", "/robots.txt"}:
         response.headers["Cache-Control"] = "public, max-age=86400"
     return response
 
@@ -459,6 +459,11 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             lines.append(f'firefly_http_request_duration_seconds_sum{{path="{path}"}} {latency_sum[path]:.6f}')
             lines.append(f'firefly_http_request_duration_seconds_count{{path="{path}"}} {latency_count[path]}')
         return Response("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")
+
+    @app.get("/robots.txt", include_in_schema=False)
+    def robots() -> Response:
+        body = "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /metrics\nDisallow: /docs\nDisallow: /redoc\n"
+        return Response(body, media_type="text/plain")
 
     @app.get("/api/capabilities", tags=["catalog"])
     def capabilities() -> dict[str, Any]:
