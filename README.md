@@ -1,34 +1,190 @@
 # Firefly
 
-Firefly is a distributed-training observatory with a C++20 collective simulator, an optional CUDA backend, PyTorch DDP telemetry, a FastAPI service, and a React dashboard. It is designed to make communication, memory use, and training-step timing inspectable on a local workstation or GPU host.
+**Distributed-training observatory for collectives, memory, and serving.**
 
-## Features
+Firefly executes C++20 collectives on the local machine, prices those packets on a GPU topology model, runs real multi-process PyTorch training, and shows the result in a live web dashboard.
 
-- Simulate ring, recursive-halving/doubling, and topology-aware hierarchical AllReduce, plus AllGather, ReduceScatter, and AllToAll, with automatic algorithm selection.
-- Schedule GPipe, 1F1B, and interleaved 1F1B pipelines and report bubble fraction from the executed trace.
-- Estimate Mixtral-style expert-parallel memory, AllToAll dispatch, and compute-communication overlap.
-- Estimate ring-attention and Ulysses context-parallel layouts for long sequences.
-- Estimate Megatron sequence-parallel activation sharding on top of tensor parallelism.
-- Benchmark GEMM variants, fused RMSNorm, softmax, AdamW, and causal attention (naive and Flash-style online softmax), verified against FP64 references.
-- Search DP × TP × PP layouts and sharding strategies for the fastest training configuration that fits in memory.
-- Estimate LLM serving latency, throughput, and cost with paged KV cache, continuous batching, speculative decoding, prefix cache, prefill/decode disaggregation, and KV-cache transfer.
-- Estimate AdamW checkpoint size, sharded save time, and async-write stall.
-- Estimate LoRA and QLoRA training memory against a full fine-tune.
-- Estimate CPU and NVMe offload memory savings and transfer time.
-- Estimate hybrid sharded data parallel layouts that FSDP inside a replica group and AllReduce across groups.
-- Estimate FP8 training memory and throughput against a BF16 baseline.
-- Estimate sharded training memory, communication time, pipeline bubbles, and roofline performance.
-- Run a real multi-process PyTorch DDP, ZeRO-2, or FSDP micro-Transformer with Gloo or NCCL and export Chrome trace JSON.
-- Explore simulation results and traces in the web observatory.
-- Build CUDA kernels optionally with a CUDA-enabled CMake toolchain, or run the CPU observatory in Docker as a non-root user with a readiness healthcheck.
-- Export Prometheus metrics for API liveness, readiness, uptime, resident memory, request counts, and latency, accept `HEAD` probes on those routes, and inspect them in the Ops tab.
-- Emit optional JSON logs, enforce request timeouts, close idle telemetry sockets, drain in-flight requests on shutdown, attach browser security headers, optionally send HSTS behind HTTPS, cache hashed observatory assets, serve `/robots.txt`, gzip responses, return JSON 404s for unknown API paths, return JSON 405s for the wrong method, include request IDs in error bodies, report `Server-Timing`, publish a tagged OpenAPI schema, optionally disable `/docs` in production, optionally restrict Host headers, and honor forwarded proxy headers from trusted addresses.
-- Record measured collective, kernel, DDP/ZeRO-2/FSDP, and HTTP benchmarks with `firefly bench`.
-- Pin API and test dependencies in `constraints.txt` for CI and the container image.
+[![CI](https://github.com/jaysonedu/firefly/actions/workflows/ci.yml/badge.svg)](https://github.com/jaysonedu/firefly/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10–3.12](https://img.shields.io/badge/Python-3.10%E2%80%933.12-3776AB.svg)](pyproject.toml)
+
+| Start here | Then |
+| --- | --- |
+| [Quick start](#quick-start) | [How Firefly works](#how-firefly-works) |
+| [Example run](#example-run) | [Observatory tour](#observatory-tour) |
+| [Measured vs modeled](#measured-vs-modeled) | [Documentation](#documentation) |
+
+---
+
+## How Firefly works
+
+A request moves through four layers. The C++ core does the math. Python orchestrates training and planning. FastAPI serves the result. The observatory draws it.
+
+```mermaid
+flowchart LR
+    CLI["CLI / Observatory"] --> API["FastAPI + WebSocket"]
+    API --> CPP["C++20 collective engine"]
+    API --> PY["PyTorch DDP / ZeRO-2 / FSDP"]
+    API --> PLAN["Training and serving planners"]
+    CPP --> VERIFY["FP64 verification"]
+    CPP --> MODEL["H100 / NVLink topology model"]
+    VERIFY --> UI["React observatory"]
+    MODEL --> UI
+    PY --> UI
+    PLAN --> UI
+```
+
+| Layer | What it does | What you see |
+| --- | --- | --- |
+| **C++20 core** | Runs Ring, Tree, Hierarchical, and Auto AllReduce, plus AllGather, ReduceScatter, and AllToAll, on CPU threads | Wall time, packet trace, FP64 error |
+| **Hardware model** | Prices the same packets on H100, H200, B200, A100, L40S, or RTX 4090 over NVLink, PCIe, or InfiniBand | Simulated latency, `algbw`, `busbw`, roofline |
+| **Python runtime** | Spawns real Gloo or NCCL workers and searches DP × TP × PP, ZeRO, MoE, serving, LoRA, and checkpoint layouts | Step time, loss, VRAM, tokens/s, cost |
+| **Observatory** | Calls the API and renders topology, timelines, VRAM, and Ops | [http://127.0.0.1:8080](http://127.0.0.1:8080) |
+
+On a CPU-only laptop, collectives and DDP run on the host CPU. H100 TFLOP/s, NVLink bandwidth, and serving cost stay hardware-model figures.
+
+---
+
+## Measured vs modeled
+
+Use this table when reading JSON, the UI, or resume bullets.
+
+| Quantity | Source | Resume-safe |
+| --- | --- | --- |
+| Collective `wall_time_us` | C++20 execution on this CPU | Yes |
+| Collective `max_abs_error` | FP64 reference reduction | Yes |
+| Kernel GFLOP/s | Host kernel lab | Yes |
+| DDP / ZeRO-2 / FSDP step time and tokens/s | Real multi-process PyTorch | Yes |
+| HTTP p50 / p95 | Live uvicorn | Yes |
+| `simulated_time_us`, `algbw_gbps`, `busbw_gbps` | Topology model for the selected SKU | No |
+| Training MFU, planner cost, inference TTFT | H100 hardware model | No |
+
+Full host measurements: [docs/benchmarks.md](docs/benchmarks.md) and [docs/resume.md](docs/resume.md).
+
+---
+
+## Example run
+
+These commands were run on a Windows 11 laptop: Intel Core i7-1365U, 12 threads, 16 GB RAM, Python 3.12, CPU PyTorch. Wall times below are from that single demo. Resume claims should use the median figures in [docs/benchmarks.md](docs/benchmarks.md).
+
+### 1. Ring AllReduce
+
+```powershell
+firefly collective --world-size 8 --elements 1048576 --op AllReduce --algo RingAllReduce --gpu H100_SXM5_80GB
+```
+
+Eight ranks reduce a **4 MiB** FP32 tensor. Ring AllReduce splits it into 8 chunks, Reduce-Scatters for 7 rounds, then AllGathers for 7 rounds.
+
+| Field | Demo value | Meaning |
+| --- | ---: | --- |
+| `wall_time_us` | **16,800.4** | Measured C++ execution on this CPU |
+| `passed_verification` | **true** | Result matched the FP64 reference |
+| `max_abs_error` | **1.97e-6** | Largest absolute difference vs FP64 |
+| `simulated_time_us` | 31.7 | Modeled H100 + NVLink 4 latency |
+| `busbw_gbps` | 231.5 | Modeled H100 + NVLink 4 bus bandwidth |
+
+In the observatory, click **Run C++ Collective Engine**. The default payload is 16 MiB, so the UI wall time is higher than the 4 MiB CLI run. That UI run showed **EXACT PASS**, max \|err\| **1.97e-6**, **112** packet transfers, and **53.98 ms** C++ wall execution.
+
+### 2. 7B ZeRO-2 training step
+
+```powershell
+firefly simulate --params-b 7 --dp 4 --tp 1 --pp 2 --strategy ZeRO2 --schedule 1F1B --gpu H100_SXM5_80GB
+```
+
+This prices one step on **8 H100s**: data parallel 4, tensor parallel 1, pipeline parallel 2, ZeRO-2, 1F1B.
+
+| Strategy | VRAM / GPU | Comm / step | Fits in 80 GB |
+| --- | ---: | ---: | --- |
+| DDP | 58.96 GB | 10.50 GB | Yes |
+| ZeRO-1 | 27.46 GB | 10.50 GB | Yes |
+| **ZeRO-2** | **22.21 GB** | **10.50 GB** | Yes |
+| ZeRO-3 / FSDP | 17.11 GB | 15.75 GB | Yes |
+
+ZeRO-2 shards gradients and optimizer state, so it uses less memory than DDP. FSDP also shards weights and pays more communication.
+
+| Step metric | Demo value |
+| --- | ---: |
+| MFU | 37.1% |
+| Throughput | 69,898 tok/s |
+| Step time | 1.875 s |
+| 1F1B bubble | 11.1% |
+| Roofline | compute-bound, 367 / 989 TFLOP/s |
+
+Open **3D Parallelism, ZeRO & Roofline** and click **Simulate 3D Parallel Step** to see the same VRAM bars and per-rank pipeline.
+
+### 3. Live 2-rank DDP
+
+```powershell
+firefly ddp --world-size 2 --backend gloo --steps 2 --strategy ddp
+```
+
+This is real multi-process training. Two CPU ranks train a 1,540,800-parameter micro-Transformer over Gloo.
+
+| Field | Demo value |
+| --- | ---: |
+| Average step | **272 ms** |
+| Throughput | **2,839 tok/s** |
+| Loss | 6.371 → 6.204 |
+| AllReduce volume | 6,163,200 bytes / step |
+
+Use `--strategy zero2` or `--strategy fsdp` for the sharded runners. Details: [docs/fsdp.md](docs/fsdp.md).
+
+### 4. Planner and serving
+
+```powershell
+firefly plan --model llama3-70b --gpus 64 --gpu H100_SXM5_80GB --batch 512
+firefly infer --model llama3-70b --gpu H100_SXM5_80GB --tp 4 --dtype bf16 --batch 32 --paged-kv --continuous-batching
+```
+
+| Planner, Llama 3 70B on 64 H100s | Demo value |
+| --- | ---: |
+| Layouts evaluated / feasible | 280 / 92 |
+| Best layout | DP=64, TP=1, PP=1, ZeRO-3 / FSDP |
+| Memory | 42.91 GB |
+| MFU / throughput | 42.0% / 62,738 tok/s |
+| Cost | $822 / billion tokens |
+| Projected train | 8,855 h · $1.64M |
+
+| Inference, TP=4, BF16, batch 32, paged KV | Demo value |
+| --- | ---: |
+| Fits | Yes |
+| TTFT / TPOT | 4,546 ms / 17.79 ms |
+| Throughput | 1,536 tok/s |
+| Cost | $2.10 / million tokens |
+| Decode regime | memory-bound |
+| Recommended batch | 167 |
+
+These planner and serving figures are hardware-model estimates.
+
+---
+
+## Observatory tour
+
+```powershell
+firefly serve
+```
+
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). The left rail sets cluster, collective, and 3D-parallelism controls. The tabs cover the rest of the stack.
+
+| Tab | Use it to |
+| --- | --- |
+| **Collectives & Bandwidth** | Run the C++ engine, watch the ring, and inspect the packet timeline |
+| **3D Parallelism, ZeRO & Roofline** | Compare DDP / ZeRO / FSDP VRAM and pipeline bubbles |
+| **Live PyTorch Distributed Runner** | Launch real Gloo or NCCL workers |
+| **Planner** | Search DP × TP × PP layouts that fit in memory |
+| **MoE / Context / Sequence** | Price expert, long-context, and sequence-parallel layouts |
+| **Inference** | Estimate TTFT, TPOT, KV cache, and serving cost |
+| **LoRA / FP8 / HSDP / Offload / Checkpoint** | Compare fine-tune, precision, hybrid shard, offload, and I/O plans |
+| **Kernel Lab** | Benchmark GEMM, RMSNorm, softmax, AdamW, and attention |
+| **Ops** | Watch health, readiness, uptime, RSS, and request latency |
+
+API docs: [http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs).
+
+---
 
 ## Quick start
 
-Requirements: Python 3.10-3.12, a C++20 compiler, and CMake 3.20+. CUDA Toolkit 12.x is optional.
+Requirements: Python 3.10–3.12, a C++20 compiler, and CMake 3.20+. CUDA Toolkit 12.x is optional.
 
 ```powershell
 python -m venv .venv
@@ -37,7 +193,9 @@ pip install -c constraints.txt -e ".[dev]"
 firefly serve
 ```
 
-Open `http://127.0.0.1:8080` for the observatory, or `http://127.0.0.1:8080/docs` for the tagged OpenAPI UI. Run the dashboard separately with:
+When the `firefly` script is missing from `PATH`, use `python -m firefly.cli serve`.
+
+Run the dashboard separately during UI work:
 
 ```powershell
 cd web
@@ -45,11 +203,41 @@ npm ci
 npm run dev
 ```
 
-The CLI also supports `firefly collective`, `firefly simulate`, `firefly kernels`, `firefly plan`, `firefly moe`, `firefly context-parallel`, `firefly sequence-parallel`, `firefly infer`, `firefly lora`, `firefly fp8-training`, `firefly hsdp`, `firefly offload`, `firefly checkpoint`, `firefly ddp`, and `firefly bench`. Use `firefly --help` for options.
-
-Measured host numbers, including resume-ready figures, are in [docs/benchmarks.md](docs/benchmarks.md) and [docs/resume.md](docs/resume.md).
-
 A CPU container image is available with `docker compose up --build`. See [docs/containers.md](docs/containers.md).
+
+### CLI map
+
+| Command | Purpose |
+| --- | --- |
+| `firefly serve` | Start the API and observatory |
+| `firefly collective` | Run and verify a C++ collective |
+| `firefly simulate` | Price a 3D-parallel training step |
+| `firefly ddp` | Run live DDP, ZeRO-2, or FSDP |
+| `firefly plan` | Search the fastest layout that fits |
+| `firefly infer` | Estimate serving latency and cost |
+| `firefly kernels` | Benchmark the kernel lab |
+| `firefly bench` | Record measured host numbers |
+| `firefly moe` / `context-parallel` / `sequence-parallel` | Parallelism estimators |
+| `firefly lora` / `fp8-training` / `hsdp` / `offload` / `checkpoint` | Training-plan estimators |
+
+`firefly --help` lists every flag.
+
+---
+
+## What Firefly covers
+
+| Area | Capabilities |
+| --- | --- |
+| Collectives | Ring, recursive halving-doubling, hierarchical, and Auto AllReduce; AllGather; ReduceScatter; AllToAll |
+| Pipelines | GPipe, 1F1B, interleaved 1F1B, bubble fraction from the executed trace |
+| Memory | DDP, ZeRO-1/2/3, FSDP, activation checkpointing, CPU/NVMe offload, HSDP |
+| Parallelism | DP × TP × PP, MoE expert parallel, ring/Ulysses context parallel, Megatron sequence parallel |
+| Training extras | LoRA / QLoRA, FP8 vs BF16, sharded AdamW checkpoint I/O |
+| Serving | Paged KV, continuous batching, speculative decoding, prefix cache, prefill/decode disaggregation |
+| Kernels | Naive, tiled, and register-blocked GEMM; RMSNorm; softmax; AdamW; causal attention |
+| Runtime | FastAPI, WebSocket telemetry, Prometheus metrics, Docker healthchecks, tagged OpenAPI |
+
+---
 
 ## Build and test
 
@@ -60,30 +248,28 @@ ctest --test-dir build --output-on-failure
 python -m pytest
 ```
 
-To compile the optional CUDA backend, configure CMake with `-DFIREFLY_ENABLE_CUDA=ON`.
+Compile the optional CUDA backend with `-DFIREFLY_ENABLE_CUDA=ON`.
 
 See [docs/architecture.md](docs/architecture.md) for the system design and [CONTRIBUTING.md](CONTRIBUTING.md) for development setup.
 
+---
+
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [Collectives math](docs/collectives_math.md)
-- [Memory and parallelism](docs/memory_parallelism.md)
-- [MoE expert parallel](docs/moe.md)
-- [Context parallelism](docs/context_parallel.md)
-- [Sequence parallelism](docs/sequence_parallel.md)
-- [Serving runtime](docs/serving.md)
-- [Kernel lab](docs/kernels.md)
-- [LoRA and QLoRA](docs/lora.md)
-- [CPU and NVMe offload](docs/offload.md)
-- [Hybrid sharded data parallel](docs/hsdp.md)
-- [FP8 training](docs/fp8_training.md)
-- [Checkpoint I/O](docs/checkpoint.md)
-- [Containers](docs/containers.md)
-- [Metrics](docs/metrics.md)
-- [Operations](docs/operations.md)
-- [Security policy](SECURITY.md)
-- [Measured benchmarks](docs/benchmarks.md)
-- [Resume bullets](docs/resume.md)
-- [Live FSDP and ZeRO-2 runner](docs/fsdp.md)
-- [Cloud GPU notes](docs/cloud_gpu_guide.md)
+| Topic | Doc |
+| --- | --- |
+| System design | [Architecture](docs/architecture.md) |
+| Collective algorithms | [Collectives math](docs/collectives_math.md) |
+| VRAM and 3D parallel | [Memory and parallelism](docs/memory_parallelism.md) |
+| Live DDP / ZeRO-2 / FSDP | [FSDP runner](docs/fsdp.md) |
+| Serving | [Serving runtime](docs/serving.md) |
+| Kernels | [Kernel lab](docs/kernels.md) |
+| MoE, context, sequence | [MoE](docs/moe.md) · [Context](docs/context_parallel.md) · [Sequence](docs/sequence_parallel.md) |
+| LoRA, FP8, HSDP, offload, checkpoint | [LoRA](docs/lora.md) · [FP8](docs/fp8_training.md) · [HSDP](docs/hsdp.md) · [Offload](docs/offload.md) · [Checkpoint](docs/checkpoint.md) |
+| Deploy and operate | [Containers](docs/containers.md) · [Metrics](docs/metrics.md) · [Operations](docs/operations.md) · [Security](SECURITY.md) |
+| Numbers | [Measured benchmarks](docs/benchmarks.md) · [Resume bullets](docs/resume.md) |
+| GPU hosts | [Cloud GPU notes](docs/cloud_gpu_guide.md) |
+
+## License
+
+[MIT](LICENSE)
