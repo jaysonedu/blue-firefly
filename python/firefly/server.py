@@ -78,6 +78,17 @@ class TraceUploadJsonRequest(BaseModel):
 
 logger = logging.getLogger("firefly.api")
 
+OPENAPI_TAGS = [
+    {"name": "probes", "description": "Liveness, readiness, ops snapshot, and Prometheus metrics."},
+    {"name": "catalog", "description": "Hardware capabilities, cluster presets, and model presets."},
+    {"name": "collectives", "description": "Collective simulation and bandwidth sweeps."},
+    {"name": "simulation", "description": "3D parallelism, memory, and pipeline simulation."},
+    {"name": "training", "description": "Live PyTorch DDP, ZeRO-2, and FSDP runs."},
+    {"name": "kernels", "description": "Host and CUDA kernel benchmarks."},
+    {"name": "planners", "description": "Parallelism, serving, and memory estimators."},
+    {"name": "traces", "description": "Chrome trace export, upload, and parse."},
+]
+
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -196,6 +207,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         version="0.1.0",
         description="C++20/CUDA distributed collectives, memory roofline, and PyTorch DDP telemetry API.",
         lifespan=_lifespan,
+        openapi_tags=OPENAPI_TAGS,
     )
 
     origins = _cors_origins()
@@ -328,7 +340,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             request_id,
         )
 
-    @app.get("/api/health")
+    @app.get("/api/health", tags=["probes"])
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
@@ -337,7 +349,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             "uptime_seconds": uptime_seconds(),
         }
 
-    @app.get("/api/ready")
+    @app.get("/api/ready", tags=["probes"])
     def ready() -> dict[str, Any]:
         caps = get_capabilities()
         if not caps.get("cpp_core_loaded"):
@@ -350,7 +362,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             "uptime_seconds": uptime_seconds(),
         }
 
-    @app.get("/api/ops")
+    @app.get("/api/ops", tags=["probes"])
     def ops() -> dict[str, Any]:
         caps = get_capabilities()
         ready_ok = bool(caps.get("cpp_core_loaded"))
@@ -382,7 +394,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             "latency": latency,
         }
 
-    @app.get("/metrics")
+    @app.get("/metrics", tags=["probes"])
     def metrics() -> Response:
         lines = [
             "# HELP firefly_up 1 if the API process is serving.",
@@ -425,36 +437,36 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             lines.append(f'firefly_http_request_duration_seconds_count{{path="{path}"}} {latency_count[path]}')
         return Response("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")
 
-    @app.get("/api/capabilities")
+    @app.get("/api/capabilities", tags=["catalog"])
     def capabilities() -> dict[str, Any]:
         return get_capabilities()
 
-    @app.get("/api/presets", response_model=list[ClusterPreset])
+    @app.get("/api/presets", response_model=list[ClusterPreset], tags=["catalog"])
     def presets() -> list[ClusterPreset]:
         return CLUSTER_PRESETS
 
-    @app.post("/api/collectives/run")
+    @app.post("/api/collectives/run", tags=["collectives"])
     def api_run_collective(req: CollectiveRunRequest) -> dict[str, Any]:
         try:
             return run_collective(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/collectives/sweep")
+    @app.post("/api/collectives/sweep", tags=["collectives"])
     def api_sweep_bandwidth(req: BandwidthSweepRequest) -> dict[str, Any]:
         try:
             return run_bandwidth_sweep(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/simulation/step")
+    @app.post("/api/simulation/step", tags=["simulation"])
     def api_simulate_training(req: TrainingSimRequest) -> dict[str, Any]:
         try:
             return simulate_training(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/dist/run")
+    @app.post("/api/dist/run", tags=["training"])
     async def api_dist_run(req: DistRunRequest) -> dict[str, Any]:
         cfg = DistRunConfig(
             world_size=req.world_size,
@@ -478,83 +490,83 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Distributed DDP run failed: {exc}") from exc
 
-    @app.post("/api/cuda/benchmark")
+    @app.post("/api/cuda/benchmark", tags=["kernels"])
     def api_cuda_benchmark(req: CudaBenchRequest) -> dict[str, Any]:
         return run_cuda_benchmarks(req)
 
-    @app.post("/api/kernels/run")
+    @app.post("/api/kernels/run", tags=["kernels"])
     def api_kernel_suite(req: KernelSuiteRequest) -> dict[str, Any]:
         try:
             return run_kernels(req)
         except RuntimeError as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    @app.get("/api/models")
+    @app.get("/api/models", tags=["catalog"])
     def models() -> list[dict[str, Any]]:
         return [asdict(m) for m in MODEL_PRESETS.values()]
 
-    @app.post("/api/plan")
+    @app.post("/api/plan", tags=["planners"])
     def api_plan(req: PlanRequest) -> dict[str, Any]:
         return plan_parallelism(req)
 
-    @app.post("/api/inference/estimate")
+    @app.post("/api/inference/estimate", tags=["planners"])
     def api_inference(req: InferenceRequest) -> dict[str, Any]:
         return estimate_inference(req)
 
-    @app.post("/api/fp8-training/estimate")
+    @app.post("/api/fp8-training/estimate", tags=["planners"])
     def api_fp8_training(req: Fp8TrainingRequest) -> dict[str, Any]:
         try:
             return estimate_fp8_training(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/hsdp/estimate")
+    @app.post("/api/hsdp/estimate", tags=["planners"])
     def api_hsdp(req: HsdpRequest) -> dict[str, Any]:
         try:
             return estimate_hsdp(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/offload/estimate")
+    @app.post("/api/offload/estimate", tags=["planners"])
     def api_offload(req: OffloadRequest) -> dict[str, Any]:
         try:
             return estimate_offload(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/lora/estimate")
+    @app.post("/api/lora/estimate", tags=["planners"])
     def api_lora(req: LoraRequest) -> dict[str, Any]:
         try:
             return estimate_lora(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/checkpoint/estimate")
+    @app.post("/api/checkpoint/estimate", tags=["planners"])
     def api_checkpoint(req: CheckpointRequest) -> dict[str, Any]:
         return estimate_checkpoint(req)
 
-    @app.post("/api/moe/estimate")
+    @app.post("/api/moe/estimate", tags=["planners"])
     def api_moe(req: MoeRequest) -> dict[str, Any]:
         try:
             return estimate_expert_parallel(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/context-parallel/estimate")
+    @app.post("/api/context-parallel/estimate", tags=["planners"])
     def api_context_parallel(req: ContextParallelRequest) -> dict[str, Any]:
         try:
             return estimate_context_parallel(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/sequence-parallel/estimate")
+    @app.post("/api/sequence-parallel/estimate", tags=["planners"])
     def api_sequence_parallel(req: SequenceParallelRequest) -> dict[str, Any]:
         try:
             return estimate_sequence_parallel(req)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/traces/chrome")
+    @app.post("/api/traces/chrome", tags=["traces"])
     def api_export_chrome_trace(req: TraceExportRequest) -> Response:
         payload = events_to_chrome_trace_json(req.events)
         return Response(
@@ -563,7 +575,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
             headers={"Content-Disposition": 'attachment; filename="firefly_trace.json"'},
         )
 
-    @app.post("/api/traces/upload")
+    @app.post("/api/traces/upload", tags=["traces"])
     async def api_upload_trace(file: UploadFile = File(...)) -> dict[str, Any]:
         raw = (await file.read()).decode("utf-8")
         try:
@@ -571,7 +583,7 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Invalid Chrome trace JSON: {exc}") from exc
 
-    @app.post("/api/traces/parse")
+    @app.post("/api/traces/parse", tags=["traces"])
     def api_parse_trace(req: TraceUploadJsonRequest) -> dict[str, Any]:
         try:
             return parse_chrome_trace_json(req.trace_json)
@@ -640,7 +652,11 @@ def create_app(web_dist_dir: Path | None = None) -> FastAPI:
         except json.JSONDecodeError as exc:
             await websocket.send_json({"type": "error", "detail": str(exc)})
 
-    @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
+    @app.api_route(
+        "/api/{path:path}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+        include_in_schema=False,
+    )
     def unknown_api(path: str) -> None:
         raise HTTPException(status_code=404, detail="not found")
 
