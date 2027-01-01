@@ -151,6 +151,10 @@ def _allowed_hosts() -> list[str] | None:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+def _docs_enabled() -> bool:
+    return os.environ.get("FIREFLY_DOCS", "1") != "0"
+
+
 def _rss_bytes() -> int | None:
     if sys.platform == "win32":
         try:
@@ -213,12 +217,16 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def create_app(web_dist_dir: Path | None = None) -> FastAPI:
     configure_logging()
+    docs_enabled = _docs_enabled()
     app = FastAPI(
         title="Firefly GPU AI Infrastructure Observatory",
         version="0.1.0",
         description="C++20/CUDA distributed collectives, memory roofline, and PyTorch DDP telemetry API.",
         lifespan=_lifespan,
         openapi_tags=OPENAPI_TAGS,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
     )
 
     origins = _cors_origins()
